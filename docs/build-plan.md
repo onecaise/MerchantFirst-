@@ -9,6 +9,7 @@
 | Statement reader | Claude API extraction, queued job, confidence score + human review |
 | App Store (iOS) | Lance (lance.app) via MCP in Claude Code: builds, signing, TestFlight, submission, rejection fixes, IAP products, listing. Pro plan $40/mo |
 | Google Play (later) | EAS Build / Submit (Lance is Apple-only) |
+| Design | Design system + approved Basic screens (design canvas); skills `apple-design` + `animate-expo` in `.claude/skills/`. Native SwiftUI considered and declined: staying cross-platform |
 | Admin | Separate Next.js app on the same Supabase project |
 | Interchange tables | Owner keeps them updated via admin panel |
 | Partners & pricing | Added after the foundation is built, via admin panel |
