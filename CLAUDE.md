@@ -6,9 +6,11 @@ The app reads a merchant's card processing statement (or a processor quote for n
 - **Mobile:** Expo (React Native) + TypeScript + Expo Router, in `apps/mobile`. iOS first, then Android, then web from the same codebase.
 - **Admin panel:** Next.js + TypeScript in `apps/admin` (partners, pricing, fee dictionary, interchange tables, review queue, leads).
 - **Backend:** Supabase — Postgres with RLS, Auth, private Storage bucket `statements`, Edge Functions (Deno) in `supabase/functions`.
-- **Subscriptions:** RevenueCat (App Store + Google Play). Its webhook is the ONLY thing that sets `profiles.tier`.
+- **Subscriptions:** RevenueCat (App Store + Google Play). Its webhook is the ONLY thing that sets `profiles.tier`. Product IDs: `basic_monthly`, `silver_monthly`, `gold_monthly` (keep identical in App Store Connect, RevenueCat and code).
 - **Statement reading:** Claude API (PDF/image input → JSON matching `LineItem[]`), run from a queued Edge Function job, never from the app.
-- **Builds/submission:** EAS Build + EAS Submit.
+- **App Store (iOS):** Lance (lance.app), connected to Claude Code as an MCP server: `npx add-mcp https://api.lance.app/mcp`. Lance builds, signs and uploads on its cloud Mac, handles TestFlight, review submissions and rejection fixes, creates the in-app purchase products, and manages the listing (screenshots, icon, metadata). Use Lance for anything in App Store Connect; don't hand-roll Xcode/fastlane steps.
+- **In-app purchases at runtime:** Lance creates the subscription products in App Store Connect; the app still needs purchase code. Use RevenueCat (react-native-purchases) with product IDs matching what Lance created.
+- **Google Play (later):** Lance covers Apple only. Use EAS Build + EAS Submit for Android when that phase starts.
 
 ## Layout
 ```
