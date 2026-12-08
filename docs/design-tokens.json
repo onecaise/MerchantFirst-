@@ -1,0 +1,296 @@
+{
+ "name": "Business Savings",
+ "version": 1,
+ "color": {
+  "themes": [
+   {
+    "id": "light",
+    "name": "Light"
+   },
+   {
+    "id": "dark",
+    "name": "Dark"
+   }
+  ],
+  "tokens": [
+   {
+    "name": "surface",
+    "value": {
+     "light": "#FFFFFF",
+     "dark": "#0F1214"
+    },
+    "usage": "Screen background. The default canvas for every screen."
+   },
+   {
+    "name": "surface-sunken",
+    "value": {
+     "light": "#F4F5F3",
+     "dark": "#171B1E"
+    },
+    "usage": "Grouped-list background and inset areas behind cards."
+   },
+   {
+    "name": "surface-raised",
+    "value": {
+     "light": "#FFFFFF",
+     "dark": "#1D2226"
+    },
+    "usage": "Cards and sheets. In light theme, separated from surface-sunken by line, not shadow."
+   },
+   {
+    "name": "line",
+    "value": {
+     "light": "#E3E6E2",
+     "dark": "#2A3035"
+    },
+    "usage": "Hairline dividers and card borders (1px). Decorative only, never the sole boundary of a control."
+   },
+   {
+    "name": "line-strong",
+    "value": {
+     "light": "#8A9097",
+     "dark": "#6E777E"
+    },
+    "usage": "Input and control borders; meets 3:1 on surface and surface-raised."
+   },
+   {
+    "name": "ink",
+    "value": {
+     "light": "#14171A",
+     "dark": "#F2F4F3"
+    },
+    "usage": "Primary text and figures on surface, surface-sunken and surface-raised."
+   },
+   {
+    "name": "ink-muted",
+    "value": {
+     "light": "#5A6169",
+     "dark": "#A3AAB0"
+    },
+    "usage": "Secondary text: labels, captions, helper text. Legible on all three surfaces."
+   },
+   {
+    "name": "brand",
+    "value": {
+     "light": "#0B7A5F",
+     "dark": "#3CC79C"
+    },
+    "usage": "Savings green. Primary buttons, positive figures (money saved), selected states. One primary action per screen."
+   },
+   {
+    "name": "brand-soft",
+    "value": {
+     "light": "#E4F3EE",
+     "dark": "#13342B"
+    },
+    "usage": "Tint behind savings highlights and the top savings option. Text on it is ink or brand."
+   },
+   {
+    "name": "on-brand",
+    "value": {
+     "light": "#FFFFFF",
+     "dark": "#06241B"
+    },
+    "usage": "Text and icons on a brand fill."
+   },
+   {
+    "name": "warning",
+    "value": {
+     "light": "#A65300",
+     "dark": "#F2A65A"
+    },
+    "usage": "Junk fees and fees you can remove. Text on surface or warning-soft."
+   },
+   {
+    "name": "warning-soft",
+    "value": {
+     "light": "#FDF1E4",
+     "dark": "#3A2611"
+    },
+    "usage": "Tint behind junk-fee rows and removable-fee callouts."
+   },
+   {
+    "name": "danger",
+    "value": {
+     "light": "#B42318",
+     "dark": "#F97066"
+    },
+    "usage": "Errors and Gold alerts for fee increases. Text on surface."
+   },
+   {
+    "name": "focus",
+    "value": {
+     "light": "#0B7A5F",
+     "dark": "#3CC79C"
+    },
+    "usage": "Focus ring: 2px, offset 2px, on every interactive element."
+   },
+   {
+    "name": "fee-interchange",
+    "value": {
+     "light": "#1F2933",
+     "dark": "#E3E7EA"
+    },
+    "usage": "Breakdown bar: interchange (not negotiable). Darkest segment."
+   },
+   {
+    "name": "fee-brand",
+    "value": {
+     "light": "#7B8794",
+     "dark": "#8C97A2"
+    },
+    "usage": "Breakdown bar: card brand fees (not negotiable). Mid-grey segment."
+   },
+   {
+    "name": "fee-markup",
+    "value": {
+     "light": "#2F6FDB",
+     "dark": "#6FA0F2"
+    },
+    "usage": "Breakdown bar: processor markup (negotiable). Blue segment."
+   },
+   {
+    "name": "fee-junk",
+    "value": {
+     "light": "#C96F0A",
+     "dark": "#F2A65A"
+    },
+    "usage": "Breakdown bar: junk fees (often removable). Lightest, orange segment; pairs with warning text."
+   }
+  ]
+ },
+ "type": {
+  "fonts": [],
+  "families": {
+   "sans": "-apple-system, \"SF Pro Text\", \"SF Pro Display\", system-ui, sans-serif"
+  },
+  "groups": [
+   {
+    "name": "Figures",
+    "family": "sans",
+    "styles": [
+     {
+      "name": "figure-xl",
+      "fontSize": "44px",
+      "lineHeight": "48px",
+      "fontWeight": 600
+     },
+     {
+      "name": "figure-md",
+      "fontSize": "24px",
+      "lineHeight": "30px",
+      "fontWeight": 600
+     }
+    ]
+   },
+   {
+    "name": "Text",
+    "family": "sans",
+    "styles": [
+     {
+      "name": "title",
+      "fontSize": "28px",
+      "lineHeight": "34px",
+      "fontWeight": 600
+     },
+     {
+      "name": "headline",
+      "fontSize": "18px",
+      "lineHeight": "24px",
+      "fontWeight": 600
+     },
+     {
+      "name": "body",
+      "fontSize": "16px",
+      "lineHeight": "24px",
+      "fontWeight": 400
+     },
+     {
+      "name": "label",
+      "fontSize": "14px",
+      "lineHeight": "20px",
+      "fontWeight": 500
+     },
+     {
+      "name": "caption",
+      "fontSize": "13px",
+      "lineHeight": "18px",
+      "fontWeight": 400
+     }
+    ]
+   }
+  ]
+ },
+ "spacing": {
+  "tokens": [
+   {
+    "name": "space-1",
+    "value": "4px",
+    "usage": "Gap between a figure and its unit or badge."
+   },
+   {
+    "name": "space-2",
+    "value": "8px",
+    "usage": "Gap between label and value; icon to text."
+   },
+   {
+    "name": "space-3",
+    "value": "12px",
+    "usage": "Gap between rows inside a card."
+   },
+   {
+    "name": "space-4",
+    "value": "16px",
+    "usage": "Card padding; gap between cards."
+   },
+   {
+    "name": "space-6",
+    "value": "24px",
+    "usage": "Screen side margins; gap between sections."
+   },
+   {
+    "name": "space-8",
+    "value": "32px",
+    "usage": "Space above a screen title and before the primary action."
+   },
+   {
+    "name": "space-12",
+    "value": "48px",
+    "usage": "Hero spacing around the big effective-rate or savings figure."
+   }
+  ]
+ },
+ "radius": {
+  "tokens": [
+   {
+    "name": "radius-sm",
+    "value": "8px",
+    "usage": "Inputs, chips, fee badges."
+   },
+   {
+    "name": "radius-md",
+    "value": "14px",
+    "usage": "Buttons and cards."
+   },
+   {
+    "name": "radius-lg",
+    "value": "22px",
+    "usage": "Bottom sheets and the top savings card."
+   },
+   {
+    "name": "radius-full",
+    "value": "999px",
+    "usage": "Pills, segmented choices, the breakdown bar ends."
+   }
+  ]
+ },
+ "shadow": {
+  "tokens": [
+   {
+    "name": "shadow-sheet",
+    "value": "0 -4px 24px rgba(16,24,32,0.10)",
+    "usage": "Bottom sheets only. Cards use line, not shadow."
+   }
+  ]
+ }
+}

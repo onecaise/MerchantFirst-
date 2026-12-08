@@ -39,6 +39,15 @@ docs/              spec.md, build-plan.md
 9. **Low-confidence extractions** (`confidence < 0.85`, tune later) go to `needs_review` and are not shown to the merchant until an admin approves them.
 10. Schema changes = new migration file. Never edit an applied migration.
 
+## Design (a clean UI is mandatory)
+- Source of truth: `docs/design-system.md` (brand book) and `docs/design-tokens.json` (colors in light + dark, type, spacing, radius). Approved screen mockups: the "Business Savings — Basic tier screens" design canvas. Build screens to match them.
+- Map the tokens into the NativeWind/Tailwind theme once. Components use theme names only: no raw hex, no ad-hoc pixel values.
+- Use the `apple-design` skill (`.claude/skills/apple-design`, from emilkowalski/skills, MIT) for motion, gestures, sheets, materials and typography. Its examples are written for the web; implement them in React Native with Reanimated springs, Gesture Handler and expo-haptics.
+- Font is the system font (SF Pro on iOS). Respect Dynamic Type: never fix the height of a container that holds text.
+- One primary (brand) button per screen. Junk fees are `warning` orange, never red. Tap targets are at least 44×44.
+- Press feedback on touch-down (scale 0.97). Springs default to damping 1.0 and response 0.35s; sheets use damping 0.8 and response 0.3. Every animation can be interrupted. Reduce Motion swaps motion for cross-fades.
+- Every screen has designed empty, loading and error states.
+
 ## Conventions
 - TypeScript strict everywhere. Prefer small pure functions.
 - Tests next to code (`*.test.ts`). Statement extraction gets a fixture set in `packages/engine/fixtures/` (redacted real statements + expected JSON) used to measure accuracy.

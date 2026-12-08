@@ -1,0 +1,62 @@
+# Business Savings — design system
+
+Business Savings reads a merchant's card processing statement, shows exactly what they pay, and ranks real ways to pay less. The people using it run restaurants, shops and service businesses. They are busy and wary of anyone selling payment processing. The interface earns trust by being calm, exact and plain: their real numbers, explained in normal words, with nothing pushing them.
+
+This is a first system, made with no existing brand to build from. There is no logo yet: use the name in plain type (`title` style, `ink`) until one exists. The colors, type and spacing are proposals to react to.
+
+## Principles
+
+1. **The number is the hero.** Each screen leads with one figure (effective rate, monthly fees, yearly savings) in `figure-xl`, with lots of space around it (`space-12`). Everything else supports that number.
+2. **One primary action per screen.** Only one `brand` filled button per screen. Everything else is a quiet button (text or outline).
+3. **Explain, don't alarm.** Junk fees use `warning` (orange), not red. `danger` is only for errors and Gold alerts about fee increases.
+4. **Honest by design.** Every savings figure shows how it was calculated one tap away. A Tap Swipe option carries the same card as everyone else, plus a plain "Tap Swipe is our company" note. Nothing is ever promised as "guaranteed".
+5. **Quiet surfaces.** Cards are separated by `line` hairlines and `surface-sunken` backgrounds, not shadows. `shadow-sheet` is only for bottom sheets.
+
+## Voice
+
+- Write like a sharp accountant talking to a friend: short sentences, sentence case, no exclamation marks, no jargon without a plain explanation.
+- Do: "You paid $1,424.95 in card fees in October." "This fee pays for nothing. Ask them to remove it."
+- Don't: "Unlock massive savings!" "Optimize your merchant services stack." Avoid emoji in the interface.
+- Name fees exactly as the statement prints them, then explain them in one sentence (the explanations live in the app's fee dictionary).
+
+## Numbers
+
+- Money: `$1,234.56` everywhere. Drop the cents only on yearly totals of $1,000 or more (`$3,180/yr`).
+- Rates: two decimals with a % sign (`2.85%`). Basis points never appear in the interface.
+- Figures use tabular numerals (`font-variant-numeric: tabular-nums`) so columns line up.
+- Savings are `brand` and start with "Save". Costs are `ink`. Negative savings are never shown, because options that don't save money aren't listed.
+
+## Color
+
+- Ground: `surface` for screens, `surface-sunken` behind groups of cards, `surface-raised` for cards. Divide with `line` and draw control borders with `line-strong`.
+- Text: `ink` for primary text and `ink-muted` for secondary. Both pass 4.5:1 on every surface in both themes.
+- `brand` (savings green) is for the primary action, money saved and selected states. `brand-soft` goes behind the top savings option.
+- **The fee breakdown bar** always uses the same four segments in the same order: `fee-interchange` → `fee-brand` → `fee-markup` → `fee-junk`. They step from darkest to lightest in the light theme so they stay distinguishable without relying on hue. Each segment always has a text label as well.
+
+## Type
+
+One family: the platform system font (SF Pro on iPhone, Roboto on Android). It ships optical sizing and size-specific tracking, so no custom font is needed. Tracking tightens as size grows: `figure-xl` and `title` at -0.02em, `headline` at -0.01em, body text at 0. Layouts scale with Dynamic Type, so never fix a text container's height. `figure-xl` and `figure-md` are for money and rates only. `title` heads each screen, `headline` heads cards, `body` is for reading, `label` is for buttons, fields and fee names, and `caption` is for helper text and assumptions.
+
+## Space and shape
+
+The grid is 4px. Screens use `space-6` side margins and cards use `space-4` padding. Buttons are 52px tall with `radius-md` and span the full width at the bottom of the screen. Cards use `radius-md`, sheets and the top savings card use `radius-lg`, and pills and choice chips use `radius-full`. Tap targets are at least 44×44.
+
+## Motion and feel
+
+From the apple-design skill (Apple's *Designing Fluid Interfaces*):
+
+- Press feedback starts on touch-down: buttons and cards scale to 0.97 at once and commit on release.
+- Use springs, not fixed-duration animations. The default is damping 1.0 (no bounce) with a response of 0.3–0.4s. Bottom sheets use damping 0.8 with a response of 0.3, and bounce only after a flick.
+- Every animation can be interrupted: a sheet the person grabs mid-close follows the finger.
+- Things leave the way they came. A sheet that rises from the bottom dismisses downward.
+- Haptics are only for moments that matter: statement read, option selected, an error. They fire on the same frame as the visual.
+- With Reduce Motion on, slides and springs become short cross-fades.
+- Navigation and the bottom action bar are translucent material (`surface` at 72% with blur) with content scrolling underneath. A soft edge fade replaces hard divider lines.
+
+## Iconography
+
+1.75px stroke, 24px, rounded caps: SF Symbols on iOS or Lucide in code. Use icons only where they help someone scan (upload sources, fee categories). Never decorate with them.
+
+## Implementation (Expo)
+
+Map these tokens into the NativeWind/Tailwind theme once (`colors.brand`, `spacing.6`, `borderRadius.md`, and so on). Components use theme names only, never raw hex or pixel values. Both themes ship from day one and follow the iPhone's appearance setting.
