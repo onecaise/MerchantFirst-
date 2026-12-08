@@ -37,12 +37,24 @@ This is a first system, made with no existing brand to build from. There is no l
 
 One family: the platform system font (SF Pro on iPhone, Roboto on Android). It ships optical sizing and size-specific tracking, so no custom font is needed. Tracking tightens as size grows: `figure-xl` and `title` at -0.02em, `headline` at -0.01em, body text at 0. Layouts scale with Dynamic Type, so never fix a text container's height. `figure-xl` and `figure-md` are for money and rates only. `title` heads each screen, `headline` heads cards, `body` is for reading, `label` is for buttons, fields and fee names, and `caption` is for helper text and assumptions.
 
+## Layout: never plain, never crowded
+
+The owner's rule, from the first review: screens must not feel plain or crowded.
+
+- **One hero per screen.** Each screen has one large visual anchor: an illustration, the fee ring, the big savings card. Everything else is quieter.
+- **Show less, one tap deeper.** At most 3 content groups per screen. Details (line items, fee explanations, provider terms) open on tap, never stacked on the first view.
+- **One question per screen.** The six business questions are a sequence of screens with a progress bar, answered with large tappable tiles (2×2 grid, icon + label). Never one long form.
+- **Tiles and cards over long lists.** Use rounded cards (`radius` 18–28px) on `surface-sunken` for summaries and choices. Grouped lists are for settings-like detail screens only.
+- **Brand color in big moments.** The top savings result is a full `brand` card with white text (Apple Card style) and a white capsule button. Use it once per screen at most.
+- **Figures in SF Pro Rounded** (`ui-rounded`) at 44–56pt for the hero number.
+- **Breathing room:** 28–32px between groups, 24px side margins for titles, and one primary capsule button (54pt) pinned at the bottom.
+
 ## iOS patterns (look native, not custom)
 
 Build with the system's own components, not look-alikes. This is what makes the app feel designed by Apple rather than generated.
 
 - **Navigation:** the native stack with large titles (`title`, 34pt bold, Title Case: "October Fees"). Back is the system chevron + "Back" in `brand`. A step counter ("2 of 3") sits on the right of the nav bar. No custom headers.
-- **Content:** inset grouped lists (the Settings look). `surface-raised` sections on `surface-sunken`, 16px side margins, `radius-md` corners, no borders or shadows. Rows are at least 44pt, with 0.5px `line` separators inset from the left.
+- **Detail screens:** inset grouped lists (the Settings look). `surface-raised` sections on `surface-sunken`, 16px side margins, `radius-md` corners, no borders or shadows. Rows are at least 44pt, with 0.5px `line` separators inset from the left.
 - **Section headers and footers:** 13pt `ink-muted`, sentence case, 32px from the screen edge. Explanations go in the footer, not in the rows.
 - **Choices:** checkmark rows for multi-select, a menu (pop-up button with the ⌃⌄ glyph) for pick-one-of-many, and the native segmented control for 2–4 short options. Never custom chips or bordered radio cards.
 - **Values:** label left, value right in `ink-muted` (money in `brand` when it's a saving, `warning` when it's a junk fee).

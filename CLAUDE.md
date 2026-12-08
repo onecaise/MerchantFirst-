@@ -40,6 +40,7 @@ docs/              spec.md, build-plan.md
 10. Schema changes = new migration file. Never edit an applied migration.
 
 ## Design (a clean UI is mandatory)
+- Read `DESIGN.md` first: rules from the owner's design reviews. Add to it (via `learn-taste`) whenever the owner corrects a design.
 - Source of truth: `docs/design-system.md` (brand book) and `docs/design-tokens.json` (colors in light + dark, type, spacing, radius). Approved screen mockups: the "Business Savings — Basic tier screens" design canvas. Build screens to match them.
 - Map the tokens into the NativeWind/Tailwind theme once. Components use theme names only: no raw hex, no ad-hoc pixel values.
 - Skills in `.claude/skills/` (all from emilkowalski/skills, MIT). Which to use where:
