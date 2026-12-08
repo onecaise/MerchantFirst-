@@ -24,26 +24,26 @@
    {
     "name": "surface-sunken",
     "value": {
-     "light": "#F4F5F3",
-     "dark": "#171B1E"
+     "light": "#F2F2F7",
+     "dark": "#000000"
     },
-    "usage": "Grouped-list background and inset areas behind cards."
+    "usage": "Grouped background behind inset grouped lists (iOS systemGroupedBackground). The default screen background."
    },
    {
     "name": "surface-raised",
     "value": {
      "light": "#FFFFFF",
-     "dark": "#1D2226"
+     "dark": "#1C1C1E"
     },
-    "usage": "Cards and sheets. In light theme, separated from surface-sunken by line, not shadow."
+    "usage": "Inset grouped list sections and cards on surface-sunken. No border, no shadow."
    },
    {
     "name": "line",
     "value": {
-     "light": "#E3E6E2",
-     "dark": "#2A3035"
+     "light": "#C6C6C8",
+     "dark": "#38383A"
     },
-    "usage": "Hairline dividers and card borders (1px). Decorative only, never the sole boundary of a control."
+    "usage": "0.5px row separators, inset 16px from the left (60px after a row icon). Never a box border."
    },
    {
     "name": "line-strong",
@@ -171,9 +171,9 @@
     "styles": [
      {
       "name": "figure-xl",
-      "fontSize": "44px",
-      "lineHeight": "48px",
-      "fontWeight": 600
+      "fontSize": "48px",
+      "lineHeight": "54px",
+      "fontWeight": 700
      },
      {
       "name": "figure-md",
@@ -189,27 +189,27 @@
     "styles": [
      {
       "name": "title",
-      "fontSize": "28px",
-      "lineHeight": "34px",
-      "fontWeight": 600
+      "fontSize": "34px",
+      "lineHeight": "41px",
+      "fontWeight": 700
      },
      {
       "name": "headline",
-      "fontSize": "18px",
-      "lineHeight": "24px",
+      "fontSize": "17px",
+      "lineHeight": "22px",
       "fontWeight": 600
      },
      {
       "name": "body",
-      "fontSize": "16px",
-      "lineHeight": "24px",
+      "fontSize": "17px",
+      "lineHeight": "22px",
       "fontWeight": 400
      },
      {
       "name": "label",
-      "fontSize": "14px",
+      "fontSize": "15px",
       "lineHeight": "20px",
-      "fontWeight": 500
+      "fontWeight": 400
      },
      {
       "name": "caption",
@@ -257,6 +257,11 @@
     "name": "space-12",
     "value": "48px",
     "usage": "Hero spacing around the big effective-rate or savings figure."
+   },
+   {
+    "name": "row-height",
+    "value": "44px",
+    "usage": "Minimum list row height and tap target."
    }
   ]
  },
@@ -265,12 +270,12 @@
    {
     "name": "radius-sm",
     "value": "8px",
-    "usage": "Inputs, chips, fee badges."
+    "usage": "Settings-style row icon tiles (30px tile, 7\u20138px corners), inputs."
    },
    {
     "name": "radius-md",
-    "value": "14px",
-    "usage": "Buttons and cards."
+    "value": "12px",
+    "usage": "Inset grouped sections and cards."
    },
    {
     "name": "radius-lg",

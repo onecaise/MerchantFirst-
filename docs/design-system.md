@@ -37,6 +37,19 @@ This is a first system, made with no existing brand to build from. There is no l
 
 One family: the platform system font (SF Pro on iPhone, Roboto on Android). It ships optical sizing and size-specific tracking, so no custom font is needed. Tracking tightens as size grows: `figure-xl` and `title` at -0.02em, `headline` at -0.01em, body text at 0. Layouts scale with Dynamic Type, so never fix a text container's height. `figure-xl` and `figure-md` are for money and rates only. `title` heads each screen, `headline` heads cards, `body` is for reading, `label` is for buttons, fields and fee names, and `caption` is for helper text and assumptions.
 
+## iOS patterns (look native, not custom)
+
+Build with the system's own components, not look-alikes. This is what makes the app feel designed by Apple rather than generated.
+
+- **Navigation:** the native stack with large titles (`title`, 34pt bold, Title Case: "October Fees"). Back is the system chevron + "Back" in `brand`. A step counter ("2 of 3") sits on the right of the nav bar. No custom headers.
+- **Content:** inset grouped lists (the Settings look). `surface-raised` sections on `surface-sunken`, 16px side margins, `radius-md` corners, no borders or shadows. Rows are at least 44pt, with 0.5px `line` separators inset from the left.
+- **Section headers and footers:** 13pt `ink-muted`, sentence case, 32px from the screen edge. Explanations go in the footer, not in the rows.
+- **Choices:** checkmark rows for multi-select, a menu (pop-up button with the ⌃⌄ glyph) for pick-one-of-many, and the native segmented control for 2–4 short options. Never custom chips or bordered radio cards.
+- **Values:** label left, value right in `ink-muted` (money in `brand` when it's a saving, `warning` when it's a junk fee).
+- **Actions:** one prominent capsule button (50pt, `brand`) in a translucent bottom bar. Secondary actions are tinted capsules (`brand` on `brand-soft`) or plain `brand` text rows inside a section ("Connect with …").
+- **Icons:** SF Symbols. Rows that open something get a 30pt rounded icon tile in a solid color and a gray disclosure chevron.
+- **Text size:** body is 17pt (iOS default) and scales with Dynamic Type.
+
 ## Space and shape
 
 The grid is 4px. Screens use `space-6` side margins and cards use `space-4` padding. Buttons are 52px tall with `radius-md` and span the full width at the bottom of the screen. Cards use `radius-md`, sheets and the top savings card use `radius-lg`, and pills and choice chips use `radius-full`. Tap targets are at least 44×44.
