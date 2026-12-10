@@ -7,7 +7,8 @@ insert into auth.users (id) values
  ('00000000-0000-0000-0000-0000000000c2'),  -- free user with 5 rejections
  ('00000000-0000-0000-0000-0000000000c3'),  -- free user at the monthly limit
  ('00000000-0000-0000-0000-0000000000c4'),  -- Monitor subscriber with 12 reads this month
- ('00000000-0000-0000-0000-0000000000c5');  -- fresh user
+ ('00000000-0000-0000-0000-0000000000c5'),  -- fresh user
+ ('00000000-0000-0000-0000-0000000000c6');  -- free user with 4 reads today, for reservations
 insert into profiles (id) select id from auth.users on conflict do nothing;
 insert into monitor_subscriptions (owner_id, level, status) values ('00000000-0000-0000-0000-0000000000c4', 's', 'active');
 
@@ -40,6 +41,46 @@ begin
   select * into r from can_read_statement('00000000-0000-0000-0000-0000000000c5');
   assert r.allowed, 'c5 should be allowed';
 end $$;
+
+-- Reservations. c6 has 4 reads today: the 5th is allowed and reserved; a parallel 6th is refused while it runs.
+insert into statement_reads (user_id, file_hash, status, created_at)
+select '00000000-0000-0000-0000-0000000000c6', repeat('a', 64), 'read', now() - make_interval(hours => g) from generate_series(1, 4) g;
+create temp table reservation (id uuid);
+do $
+declare r record;
+begin
+  select * into r from can_read_statement('00000000-0000-0000-0000-0000000000c6');
+  assert r.allowed and r.read_id is not null, 'c6 5th read should be allowed and reserved';
+  assert (select status from statement_reads where id = r.read_id) = 'reserved', 'reservation row not inserted';
+  insert into reservation values (r.read_id);
+  select * into r from can_read_statement('00000000-0000-0000-0000-0000000000c6');
+  assert not r.allowed and r.code = 'daily_limit' and r.read_id is null, 'reservation should hold the 5th place';
+end $;
+
+-- The Edge Function finishes it: the row becomes a read and stays counted.
+update statement_reads set status = 'read', estimated_cost_cents = 12 where id = (select id from reservation);
+do $
+declare r record;
+begin
+  select * into r from can_read_statement('00000000-0000-0000-0000-0000000000c6');
+  assert not r.allowed and r.code = 'daily_limit', 'finished read should still count';
+end $;
+
+-- Abandoned: a reservation older than 15 minutes is released for the user's limits but its cost still counts.
+update statement_reads set status = 'reserved', estimated_cost_cents = 7, created_at = now() - interval '16 minutes'
+where id = (select id from reservation);
+do $
+declare r record; spent_before bigint := daily_read_cost_cents();
+begin
+  select * into r from can_read_statement('00000000-0000-0000-0000-0000000000c6');
+  assert r.allowed and r.read_id is not null, 'abandoned reservation should be released';
+  assert (select status from statement_reads where id = (select id from reservation)) = 'failed', 'abandoned reservation should be marked failed';
+  assert daily_read_cost_cents() = spent_before, 'abandoned reservation cost should still count toward the budget';
+end $;
+
+-- Two sessions at once can't both take the last place: the advisory lock makes the second wait for the first to
+-- commit, then it sees the first reservation. (Needs two connections; check by hand with two psql sessions:
+--   begin; select * from can_read_statement('<c7>');   -- in both, before either commits)
 
 -- Global budget: push today's spend to the cap and everyone is paused.
 insert into statement_reads (user_id, file_hash, status, estimated_cost_cents)

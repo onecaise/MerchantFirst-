@@ -2,11 +2,12 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { blockedUntil, decideRead, LIMIT_MESSAGES, READ_LIMITS, type ReadHistory } from './limits';
+import { blockedUntil, decideRead, isReservationAbandoned, LIMIT_MESSAGES, READ_LIMITS, type ReadHistory } from './limits';
 
 const NOW = new Date('2026-12-10T15:00:00Z');
 const hoursAgo = (h: number) => new Date(NOW.getTime() - h * 3_600_000);
 const daysAgo = (d: number) => hoursAgo(d * 24);
+const minutesAgo = (m: number) => new Date(NOW.getTime() - m * 60_000);
 
 function history(overrides: Partial<ReadHistory> = {}): ReadHistory {
   return { readTimes: [], rejectionTimes: [], hasMonitor: false, spentTodayCents: 0, ...overrides };
@@ -72,6 +73,35 @@ describe('decideRead', () => {
   });
 });
 
+describe('reservations', () => {
+  it('counts a reservation in progress as a read, so a parallel upload hits the limit', () => {
+    const fourReads = [1, 2, 3, 4].map(hoursAgo);
+    expect(decideRead(history({ readTimes: fourReads }), NOW).allowed).toBe(true);
+    // The 5th upload reserved a minute ago and is still being read: a 6th at the same moment is refused.
+    const d = decideRead(history({ readTimes: fourReads, reservedTimes: [minutesAgo(1)] }), NOW);
+    expect(d.code).toBe('daily_limit');
+  });
+
+  it('counts reservations toward the monthly limit too', () => {
+    const nine = Array.from({ length: 9 }, (_, i) => daysAgo(2 + i * 2));
+    expect(decideRead(history({ readTimes: nine, reservedTimes: [minutesAgo(5)] }), NOW).code).toBe('monthly_limit');
+  });
+
+  it('releases a reservation older than 15 minutes', () => {
+    const fourReads = [1, 2, 3, 4].map(hoursAgo);
+    expect(isReservationAbandoned(minutesAgo(14), NOW)).toBe(false);
+    expect(isReservationAbandoned(minutesAgo(15), NOW)).toBe(true);
+    expect(decideRead(history({ readTimes: fourReads, reservedTimes: [minutesAgo(16)] }), NOW).allowed).toBe(true);
+    expect(decideRead(history({ readTimes: fourReads, reservedTimes: [minutesAgo(14)] }), NOW).allowed).toBe(false);
+  });
+
+  it("still counts an abandoned reservation's cost toward the daily budget", () => {
+    // spentTodayCents sums every row, abandoned reservations included; releasing it doesn't refund the budget.
+    const d = decideRead(history({ reservedTimes: [minutesAgo(60)], spentTodayCents: READ_LIMITS.dailyReadBudgetCents }), NOW);
+    expect(d.code).toBe('busy');
+  });
+});
+
 describe('blockedUntil', () => {
   it('blocks for 24 hours from the 5th rejection inside 24 hours', () => {
     const times = [10, 8, 6, 4, 2].map(hoursAgo);
@@ -113,6 +143,7 @@ describe('migration defaults', () => {
       rejectionWindowHours: dflt('rejection_window_hours'),
       blockHours: dflt('block_hours'),
       dailyReadBudgetCents: dflt('daily_read_budget_cents'),
+      reservationTimeoutMinutes: dflt('reservation_timeout_minutes'),
     }).toEqual(READ_LIMITS);
   });
 });

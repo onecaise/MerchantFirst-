@@ -20,7 +20,7 @@ The statement reader turns a merchant's card processing statement (a PDF, or pho
 Junk uploads would otherwise cost a full Sonnet read each. Every upload passes these steps in order, and each stops it as soon as one says no:
 
 1. **Auth.** A signed-in, non-anonymous user who owns the document. (Before launch: Apple App Attest, so only our app can call it.)
-2. **Limits.** `can_read_statement()`, below. Nothing has been downloaded yet.
+2. **Limits.** `can_read_statement()`, below. If the read is allowed, it is reserved (a `statement_reads` row with status `reserved`), and every later step updates that row. Nothing has been downloaded yet.
 3. **Precheck** (free, `precheckStatement`):
    - File type from the file's bytes, not its name: PDF, JPEG, PNG or HEIC.
    - 10 MB at most for the whole upload, and 12 pages at most (a photo counts as one page).
@@ -28,11 +28,11 @@ Junk uploads would otherwise cost a full Sonnet read each. Every upload passes t
    - SHA-256 of the upload. If this user already had the identical file read, the earlier result is copied and nothing is paid. If it was turned away by the gatekeeper before, it is turned away again for free.
 4. **Gatekeeper** (`runGatekeeper`): page 1 only, to the gatekeeper model (Haiku), at low effort. It answers yes or no with a fixed reason category (`bank_statement`, `invoice_or_receipt`, …), never free text, and each category has its own message for the app (`GATE_MESSAGES`). A refusal or error never counts as yes.
 5. **Full read** of every page with the reader model (Sonnet).
-6. **Record**: one `statement_reads` row per upload, with its outcome and estimated cost.
+6. **Record**: the reserved row gets its final status and estimated cost.
 
 Every rejection comes with a plain-language `reason` / `message` the app can show as is, e.g. "This doesn't look like a card processing statement."
 
-HEIC (the iPhone camera's format) passes the precheck, but the Claude API doesn't accept it. The app should convert photos to JPEG before upload. Until it does, the Edge Function turns HEIC away before any paid call.
+HEIC (the iPhone camera's format) passes the precheck, but the Claude API doesn't accept it. The app converts every photo to JPEG (quality 0.8, longest side at most 2,000 px) before upload, in `apps/mobile/src/upload/prepare-photo.ts`. As a safety net, the Edge Function still turns HEIC away before any paid call. It records that as `failed`, not as a rejection, so an outdated app can't get a user blocked.
 
 ## Read limits
 
@@ -46,7 +46,8 @@ Migration `supabase/migrations/20261210120000_read_limits.sql` (not yet applied)
 | Global daily budget | $25 of estimated spend per UTC day, all users together; then "Reading is busy, try again later." until midnight UTC | `daily_read_budget_cents` (DAILY_READ_BUDGET_CENTS) |
 
 - The settings live in the one-row table `read_limit_settings`, so an admin can change them without a migration. `READ_LIMITS` in `limits.ts` holds the same defaults, and a test fails if the two drift apart.
-- Only full reads count toward a user's limits (`read`, `needs_review`). Reused results don't count, and neither do our own failures. Rejections count toward the block. Every row's cost counts toward the daily budget.
+- Only full reads count toward a user's limits (`read`, `needs_review`), plus reservations still in progress. Reused results don't count, and neither do our own failures. Rejections count toward the block. Every row's cost counts toward the daily budget.
+- **Reservations.** `can_read_statement(user, document)` takes a per-user advisory lock, checks the limits and inserts a `reserved` row in one transaction, then returns the row's id. Two uploads at the same moment can't both take the last place. A reservation counts as a read until the Edge Function finishes it. One older than 15 minutes (`reservation_timeout_minutes`) is abandoned: it stops counting toward the user's limits and is marked `failed` the next time that user asks. Its cost still counts toward the daily budget. The function writes the cost so far onto the reservation after each paid call, so an abandoned one still carries what was spent. The lock is per user, so the global budget can still be overshot by reads already in flight when it is reached (a few cents each).
 - `statement_reads`: users can read their own rows, and only the service role writes. `can_read_statement()` and `daily_read_cost_cents()` can be called only by the service role.
 - Cost is estimated from token usage and the list prices in `config.ts`, added up exactly per upload, then rounded up to whole cents once.
 - The migration also caps the `statements` Storage bucket at 10 MB per file and limits it to statement file types.
@@ -117,6 +118,22 @@ All money is **integer cents**: $1,234.56 is `123456`.
 | `notes` | no | Anything that will help the next person check this file. Don't put merchant details here either. |
 
 Buckets come from the engine's classifier, using the fee dictionary in `supabase/seed.sql` plus its built-in patterns. If a bucket fails because a fee name isn't recognized, add the alias to the fee dictionary; don't change the expected answer to match.
+
+## Running in production
+
+Today the read-statement Edge Function does everything in one request. A full read can take minutes, longer than an Edge Function should hold a request open, so the plan is to split it:
+
+1. **Edge Function (fast, answers the app in a second or two).** Auth, then `can_read_statement()`, which reserves the read. Then the precheck, the reuse of an identical file, and the gatekeeper. If any step says no, it finishes the reservation and answers with the plain-language reason. If all pass, it saves the gatekeeper's cost on the reservation, sets the document to `queued`, and **enqueues** `{ document_id, read_id }` (Supabase Queues / pgmq). It answers "Reading your statement…".
+2. **Worker (slow, retries).** It takes a job, re-downloads the files, and does the full read with the reader model. Then it classifies the fees, writes `statement_summaries` + `line_items` in one transaction, and finishes the same reservation with its final status (`read` / `needs_review` / `failed`) and total cost. A 429 or 529 from the API goes back on the queue with backoff instead of failing.
+3. **App** shows the reading screen and polls `documents.status` (or subscribes to it with Realtime) until it is `ready`, `needs_review` ("We're double-checking") or `failed`.
+
+Guards that carry over:
+- The worker must finish within the 15-minute reservation window. If it can't, it releases the job, and the next attempt checks the limits again.
+- The worker only takes jobs whose reservation is still `reserved`, so a job that was already abandoned and counted as failed isn't read twice.
+- The daily budget is checked when the read is reserved, not when the worker runs. A long queue can finish a few reads after the budget is reached.
+- The worker sends statements only to the Claude API and logs only ids, statuses, error codes and costs (rule 7).
+
+Not built yet: the queue, the worker, and the app's polling.
 
 ## Run the eval
 

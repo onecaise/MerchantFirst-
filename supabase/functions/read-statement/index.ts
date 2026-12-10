@@ -6,21 +6,23 @@
 // Every free check runs before any paid AI call:
 //
 //   1. auth        signed-in, non-anonymous user who owns the document
-//   2. limits      can_read_statement(): rejection block, 5/day, 10/month (15 with Monitor), global daily budget
+//   2. limits      can_read_statement(): rejection block, 5/day, 10/month (15 with Monitor), global daily budget.
+//                  If allowed it reserves the read (a statement_reads row, status 'reserved', under a per-user lock)
+//                  and returns its id; every later step updates that one row.
 //   3. precheck    file types, 10 MB, 12 pages, statement keywords in PDF text, SHA-256 (an identical file already
 //                  read is reused, not read again)
 //   4. gatekeeper  page 1 only, to the cheap model: is this a card processing statement? Only "yes" continues.
 //   5. full read   every page, to the reader model; classify fees; write statement_summaries + line_items;
 //                  confidence below 0.85 → needs_review (hidden until an admin approves, rule 9)
-//   6. record      one statement_reads row per upload with its outcome and estimated cost
+//   6. record      the reserved row gets its final status and estimated cost
 //
 // TODO(supabase): first `supabase functions serve read-statement` will show whether the bundler picks up
 // packages/reader and packages/engine through deno.json (they sit outside supabase/functions and use extensionless
 // imports, hence "sloppy-imports"). If it doesn't, add a build step that copies or bundles them in. Not yet checked:
 // Deno and the Supabase CLI aren't installed on this machine.
 //
-// TODO(supabase): a full read can take minutes. If it outlasts the Edge Function wall-clock limit, split steps 1–4
-// (here, answering the app quickly) from step 5 (a queue worker), and have the app poll documents.status.
+// TODO(tomorrow): move step 5 to a queue worker (docs/reader.md, "Running in production"). This function will
+// reserve, precheck, gatekeep and enqueue; the worker does the full read and finishes the reservation.
 //
 // Privacy (CLAUDE.md rule 7): statement files and line items go to the Claude API calls and to our own tables,
 // nowhere else. Logs carry the document id, status, error codes and cost only. statement_reads keeps a file's
@@ -153,19 +155,33 @@ Deno.serve(async (req) => {
   if (paths.some((p) => !p.startsWith(`${user.id}/`))) return json(403, { error: 'forbidden' });
 
   // ── 2. Limits ─────────────────────────────────────────────────────────────────────────────────────────────────
-  const { data: allowance, error: limitError } = await db.rpc('can_read_statement', { u: user.id }).single<{
+  const { data: allowance, error: limitError } = await db.rpc('can_read_statement', { u: user.id, doc: documentId }).single<{
     allowed: boolean;
     code: LimitCode;
     retry_at: string | null;
+    read_id: string | null;
   }>();
   if (limitError || !allowance) return json(503, { error: 'limits_unavailable', message: LIMIT_MESSAGES.busy });
-  if (!allowance.allowed) {
+  if (!allowance.allowed || !allowance.read_id) {
     log({ document_id: documentId, status: 'limited', code: allowance.code });
     const code = allowance.code as Exclude<LimitCode, 'ok'>;
     return json(429, { error: code, message: LIMIT_MESSAGES[code], retry_at: allowance.retry_at });
   }
-  // TODO(supabase): two uploads started at the same moment can both pass. If that matters, reserve a slot here in
-  // one statement (e.g. a reserve_statement_read(u) RPC that inserts a pending row under a per-user advisory lock).
+  // The read is reserved: it holds a place in this user's limits until we finish it below. If this function dies,
+  // the reservation is abandoned after 15 minutes (released for the user, its recorded cost kept for the budget).
+  const readId = allowance.read_id;
+
+  // From here every outcome finishes the reservation (step 6) with the cost so far.
+  let costMicro = 0;
+  let fileHash: string | null = null;
+  const record = async (status: ReadStatus, reused = false) => {
+    const estimated_cost_cents = toCostCents(costMicro);
+    await db.from('statement_reads').update({ status, file_hash: fileHash, estimated_cost_cents, reused }).eq('id', readId);
+    log({ document_id: documentId, status, reused, estimated_cost_cents });
+  };
+  /** Write the cost so far onto the reservation, so it counts toward the budget even if this function dies. */
+  const saveProgress = () =>
+    db.from('statement_reads').update({ file_hash: fileHash, estimated_cost_cents: toCostCents(costMicro) }).eq('id', readId);
 
   // Claim the document so a double tap can't read it twice.
   const { data: claimed } = await db
@@ -175,17 +191,11 @@ Deno.serve(async (req) => {
     .in('status', ['uploaded', 'queued'])
     .select('id')
     .maybeSingle();
-  if (!claimed) return json(409, { error: 'already_processed' });
-
-  // From here every outcome records one statement_reads row (step 6) with the cost so far.
-  let costMicro = 0;
-  let fileHash: string | null = null;
-  const record = async (status: ReadStatus, reused = false) => {
-    if (!fileHash) return;
-    const estimated_cost_cents = toCostCents(costMicro);
-    await db.from('statement_reads').insert({ user_id: user.id, document_id: documentId, file_hash: fileHash, status, estimated_cost_cents, reused });
-    log({ document_id: documentId, status, reused, estimated_cost_cents });
-  };
+  if (!claimed) {
+    // A double tap: the other request is reading it. Release this reservation (nothing was spent).
+    await record('failed');
+    return json(409, { error: 'already_processed' });
+  }
   const finish = async (httpStatus: number, docStatus: 'failed' | 'ready' | 'needs_review', body: Record<string, unknown>, error: string | null = null) => {
     await db.from('documents').update({ status: docStatus, error, updated_at: new Date().toISOString() }).eq('id', documentId);
     return json(httpStatus, { document_id: documentId, status: docStatus, ...body });
@@ -195,7 +205,10 @@ Deno.serve(async (req) => {
   const uploads: Uint8Array[] = [];
   for (const path of paths) {
     const { data: blob, error } = await db.storage.from(BUCKET).download(path);
-    if (error || !blob) return finish(502, 'failed', { error: 'download_failed', message: MESSAGES.tryAgain }, 'download_failed');
+    if (error || !blob) {
+      await record('failed');
+      return finish(502, 'failed', { error: 'download_failed', message: MESSAGES.tryAgain }, 'download_failed');
+    }
     uploads.push(new Uint8Array(await blob.arrayBuffer()));
   }
 
@@ -229,13 +242,17 @@ Deno.serve(async (req) => {
     // The earlier upload was deleted (or is unfinished): read this one normally.
   }
 
-  // HEIC photos (the iPhone camera default) must become JPEG before any Claude call.
-  // TODO: convert in the app before upload (expo-image-manipulator, format JPEG) so this never triggers; or convert
-  // here once a Deno-compatible HEIC decoder is chosen.
+  // HEIC photos must be JPEG before any Claude call (the API can't read HEIC).
   const files: StatementFile[] = [];
   for (let i = 0; i < uploads.length; i++) {
     const file = toStatementFile(uploads[i], pre.files[i].kind);
-    if (!file) return finish(422, 'failed', { error: 'heic_not_supported_yet', message: PRECHECK_MESSAGES.unsupported_type }, 'heic_not_converted');
+    // Safety net: the app converts photos to JPEG before upload (apps/mobile/src/upload/prepare-photo.ts), so HEIC
+    // only arrives from an old app version or a direct call. Turned away before any paid call.
+    if (!file) {
+      // Recorded as failed, not a rejection: an outdated app isn't junk, and shouldn't count toward a block.
+      await record('failed');
+      return finish(422, 'failed', { error: 'heic_not_supported', message: PRECHECK_MESSAGES.unsupported_type }, 'heic_not_converted');
+    }
     files.push(file);
   }
 
@@ -255,6 +272,7 @@ Deno.serve(async (req) => {
     return apiFailure('gatekeeper', error);
   }
   costMicro += gate.costMicroCents;
+  await saveProgress();
   if (gate.verdict === 'error') {
     await record('failed');
     return finish(502, 'failed', { error: `gatekeeper_${gate.error}`, message: gate.message }, `gatekeeper_${gate.error}`);

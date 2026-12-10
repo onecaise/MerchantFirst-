@@ -6,8 +6,13 @@
  * shared; a test checks that the migration's defaults match READ_LIMITS.
  *
  * Windows: reads per day = last 24 hours; reads per month = last 30 days (both rolling). The spend cap is per
- * calendar day in UTC. Only full reads count (status read or needs_review, not reused). Rejections are counted
- * separately and can block a user.
+ * calendar day in UTC. Only full reads count (status read or needs_review, not reused), plus reservations still in
+ * progress. Rejections are counted separately and can block a user.
+ *
+ * Reservations: can_read_statement() inserts a 'reserved' row when it allows a read (under a per-user lock, so two
+ * uploads at once can't both slip under a limit). A reservation counts as a read for reservationTimeoutMinutes; after
+ * that it is abandoned: released from the user's limits, and its recorded cost still counts toward the daily budget
+ * (spentTodayCents includes every row).
  */
 
 export const READ_LIMITS = {
@@ -22,6 +27,8 @@ export const READ_LIMITS = {
   blockHours: 24,
   /** All users together. Reading pauses for everyone once the day's estimated spend reaches this. */
   dailyReadBudgetCents: 2500,
+  /** An unfinished reservation older than this is abandoned. */
+  reservationTimeoutMinutes: 15,
 } as const;
 
 export type ReadLimits = { [K in keyof typeof READ_LIMITS]: number };
@@ -40,6 +47,8 @@ export interface ReadHistory {
   readTimes: Date[];
   /** created_at of this user's rejected uploads (rejected_precheck / rejected_gatekeeper), any age. */
   rejectionTimes: Date[];
+  /** created_at of this user's reservations that haven't finished yet (status reserved), any age. */
+  reservedTimes?: Date[];
   hasMonitor: boolean;
   /** Estimated spend so far today (UTC), all users, in cents. */
   spentTodayCents: number;
@@ -55,6 +64,12 @@ export interface ReadDecision {
 }
 
 const HOUR = 60 * 60 * 1000;
+const MINUTE = 60 * 1000;
+
+/** A reservation the Edge Function never finished: it no longer holds a place in the user's limits. */
+export function isReservationAbandoned(reservedAt: Date, now: Date, limits: ReadLimits = READ_LIMITS): boolean {
+  return reservedAt.getTime() <= now.getTime() - limits.reservationTimeoutMinutes * MINUTE;
+}
 
 /**
  * Until when this user is blocked, or null. A block starts at any rejection that is the Nth inside the rejection
@@ -87,8 +102,10 @@ export function decideRead(history: ReadHistory, now: Date, limits: ReadLimits =
   const blocked = blockedUntil(history.rejectionTimes, now, limits);
   if (blocked) return deny('blocked', blocked);
 
+  // Reservations still in progress hold a place, like a finished read.
+  const live = (history.reservedTimes ?? []).filter((t) => !isReservationAbandoned(t, now, limits));
   const since = (hours: number) =>
-    history.readTimes
+    [...history.readTimes, ...live]
       .map((t) => t.getTime())
       .filter((t) => t > now.getTime() - hours * HOUR && t <= now.getTime())
       .sort((a, b) => a - b);
