@@ -14,7 +14,7 @@ The app reads a merchant's card processing statement (or a processor quote for n
 
 ## Layout
 ```
-apps/mobile        Expo app (scaffold with: npx create-expo-app@latest apps/mobile -t default)
+apps/mobile        Expo app (Expo Router, routes in src/app). Sample data in src/data until Supabase is wired.
 apps/admin         Next.js admin (scaffold with: npx create-next-app@latest apps/admin --ts --app)
 packages/engine    Pure TS: fee classification, breakdown, quote comparison, ranges, multi-statement. No I/O. Fully unit-tested.
 supabase/          migrations/, functions/, seed.sql
@@ -24,6 +24,8 @@ docs/              spec.md, build-plan.md, partner-term-sheet.md, design-system.
 ## Commands
 - `npm test` — all workspace tests (engine: `cd packages/engine && npx vitest run`)
 - `npm run typecheck`
+- `npm run tokens` — regenerate theme tokens after editing docs/design-tokens.json
+- In this cloud workspace api.expo.dev is blocked: use `EXPO_OFFLINE=1 npx expo install <pkg>`
 - `supabase start` / `supabase db reset` — local DB with migrations + seed
 - `supabase gen types typescript --local > packages/engine/src/db.types.ts` after every migration
 
@@ -43,7 +45,7 @@ docs/              spec.md, build-plan.md, partner-term-sheet.md, design-system.
 ## Design (a clean UI is mandatory)
 - Start every screen from `DESIGN.md` and the approved canvas. Read `DESIGN.md` first: rules from the owner's design reviews. Add to it (via `learn-taste`) whenever the owner corrects a design.
 - Source of truth: `docs/design-system.md` (brand book) and `docs/design-tokens.json` (colors in light + dark, type, spacing, radius). Approved screen mockups: the "Business Savings — Basic tier screens" design canvas. Build screens to match them.
-- Map the tokens into the NativeWind/Tailwind theme once. Components use theme names only: no raw hex, no ad-hoc pixel values.
+- Tokens are generated into `apps/mobile/src/theme/tokens.ts` by `npm run tokens` (never edit that file). Components use `useColors()`, `type`, `space` and `radius` from `@/theme` only: no raw hex, no ad-hoc pixel values. Shared building blocks live in `apps/mobile/src/components`; reuse them before making new ones.
 - Skills in `.claude/skills/` (all from emilkowalski/skills, MIT). Which to use where:
   - **Mobile app (Expo):** `apple-design` (principles), `animate-expo` (build motion, gestures, sheets, haptics; start from its RECIPES.md), `emil-design-eng` (polish review of a component), `break-ui` (stress-test a screen with worst-case data before calling it done), `review-animations`, `improve-animations`, `find-animation-opportunities`, `remove-animations`, `choreograph`, `gestures`, `animation-vocabulary`, `animation-performance`, `prototype` (try several versions of one piece).
   - **Admin panel (Next.js web):** `animate`, `mobile-native`, `fix-layout-shift`, `pick-ui-library`, `ask-sonner` (toasts), plus `emil-design-eng` and `break-ui`.

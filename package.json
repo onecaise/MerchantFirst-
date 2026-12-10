@@ -1,9 +1,14 @@
 {
   "name": "business-savings-app",
   "private": true,
-  "workspaces": ["apps/*", "packages/*"],
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
     "test": "npm run test --workspaces --if-present",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "tokens": "node scripts/gen-tokens.mjs",
+    "ios": "npm run ios -w @savings/mobile"
   }
 }

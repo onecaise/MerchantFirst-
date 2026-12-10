@@ -84,4 +84,4 @@ From the apple-design skill (Apple's *Designing Fluid Interfaces*):
 
 ## Implementation (Expo)
 
-Map these tokens into the NativeWind/Tailwind theme once (`colors.brand`, `spacing.6`, `borderRadius.md`, and so on). Components use theme names only, never raw hex or pixel values. Both themes ship from day one and follow the iPhone's appearance setting.
+Tokens are generated into the app theme (`apps/mobile/src/theme/tokens.ts`, via `npm run tokens`). Components use theme names only (`colors.brand`, `space.s6`, `radius.md`, and so on), never raw hex or pixel values. Both themes ship from day one and follow the iPhone's appearance setting.
