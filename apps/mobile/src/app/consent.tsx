@@ -7,8 +7,9 @@ import type { Choice } from '@/components/choice-tile';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { CHANNELS, EQUIPMENT, INDUSTRIES } from '@/data/question-choices';
-import { sampleStatement } from '@/data/sample';
 import { money, money0 } from '@/format';
+import { useAnalysis } from '@/state/analysis';
+import { averageSaleCents } from '@/state/combined';
 import { useQuestions, type Answers } from '@/state/questions';
 import { space, useColors } from '@/theme';
 
@@ -29,13 +30,14 @@ function contractStatus(a: Answers): string {
 export default function Consent() {
   const c = useColors();
   const { answers } = useQuestions();
-  const s = sampleStatement;
+  const s = useAnalysis().combined;
+  const average = averageSaleCents(s);
   const shared: Array<[string, string]> = [
     ['Industry', labelsFor(INDUSTRIES, answers.industry ? [answers.industry] : [])],
     ['State', 'Your state only, not your address'],
     ['Monthly card sales', answers.monthlyVolumeCents ? money0(answers.monthlyVolumeCents) : 'Not answered'],
     ['Transactions', `${s.transactionCount.toLocaleString('en-US')} a month`],
-    ['Average sale', s.transactionCount > 0 ? money(Math.round(s.totalVolumeCents / s.transactionCount)) : 'Not on your statement'],
+    ['Average sale', average != null ? money(average) :'Not on your statement'],
     ['Payment mix', labelsFor(CHANNELS, answers.channels)],
     ['Fees by type', 'Totals for each type, not line by line'],
     ['Equipment', labelsFor(EQUIPMENT, answers.equipment)],

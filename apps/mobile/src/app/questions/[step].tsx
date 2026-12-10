@@ -8,8 +8,9 @@ import { FromStatement, StepHeader } from '@/components/question-progress';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { CHANNELS, EARLY_TERMINATION, EQUIPMENT, INDUSTRIES, PRIORITIES, SALES } from '@/data/question-choices';
-import { sampleStatement, sampleStatementInfo } from '@/data/sample';
 import { money } from '@/format';
+import { useAnalysis } from '@/state/analysis';
+import { analysisSource, averageSaleCents } from '@/state/combined';
 import { useQuestions, type Answers } from '@/state/questions';
 import { space } from '@/theme';
 
@@ -58,13 +59,11 @@ const QUESTIONS: Question[] = [
     answered: (a) => a.typicalSale != null,
     Body: function Sale() {
       const { answers, set } = useQuestions();
-      const s = sampleStatement;
+      const average = averageSaleCents(useAnalysis().combined);
       return (
         <View style={styles.bodyGap}>
           <ChoiceGrid layout="rows" choices={SALES} selected={single(answers.typicalSale)} onToggle={(v) => set('typicalSale', v)} />
-          {s.transactionCount > 0 ? (
-            <FromStatement text={`Your statement average is ${money(Math.round(s.totalVolumeCents / s.transactionCount))}`} />
-          ) : null}
+          {average != null ? <FromStatement text={`Your statement average is ${money(average)}`} /> : null}
         </View>
       );
     },
@@ -76,6 +75,7 @@ const QUESTIONS: Question[] = [
     answered: (a) => (a.monthlyVolumeCents ?? 0) > 0,
     Body: function Volume() {
       const { answers, set, prefilled } = useQuestions();
+      const source = analysisSource(useAnalysis());
       return (
         <View style={styles.bodyGap}>
           <Card style={styles.volumeCard}>
@@ -87,7 +87,7 @@ const QUESTIONS: Question[] = [
               accessibilityLabel="Monthly card sales in dollars"
             />
             {prefilled.has('monthlyVolumeCents') ? (
-              <FromStatement look="pill" text={`From your ${sampleStatementInfo.month} statement`} />
+              <FromStatement look="pill" text={`From ${source}`} />
             ) : null}
           </Card>
           <Text tone="inkMuted" style={styles.center}>Tap the number to change it. A typical month is fine.</Text>

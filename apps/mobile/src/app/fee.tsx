@@ -9,8 +9,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PrimaryButton } from '@/components/button';
 import { PressableScale } from '@/components/pressable-scale';
 import { Text } from '@/components/text';
-import { junkFeeHelp, junkFeeHelpDefault, sampleStatement } from '@/data/sample';
+import { junkFeeHelp, junkFeeHelpDefault } from '@/data/sample';
 import { money, money0 } from '@/format';
+import { useAnalysis } from '@/state/analysis';
+import { feeByName } from '@/state/combined';
 import { radius, space, useColors } from '@/theme';
 
 /** What kind of fee it is, shown under the amount for fees that aren't junk. */
@@ -32,7 +34,7 @@ export default function FeeSheet() {
   const insets = useSafeAreaInsets();
   const { name } = useLocalSearchParams<{ name?: string }>();
   const [copied, setCopied] = useState(false);
-  const fee = sampleStatement.lineItems.find((i) => i.rawName === name);
+  const fee = feeByName(useAnalysis(), name);
 
   if (!fee) {
     return (

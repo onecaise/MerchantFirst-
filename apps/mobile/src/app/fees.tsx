@@ -1,11 +1,13 @@
-import { buildBreakdown, type Bucket, type LineItem } from '@savings/engine';
+import type { Bucket, LineItem } from '@savings/engine';
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
-import { sampleStatement, sampleStatementInfo } from '@/data/sample';
+import { sampleStatementInfo } from '@/data/sample';
 import { money } from '@/format';
+import { useAnalysis } from '@/state/analysis';
+import { analysisSource } from '@/state/combined';
 import { radius, space, useColors } from '@/theme';
 
 /** Section order and headers from LineItems.png. */
@@ -23,11 +25,15 @@ const SECTIONS: Array<{ bucket: Exclude<Bucket, 'unknown'>; header: string }> = 
 export default function Fees() {
   const c = useColors();
   const [query, setQuery] = useState('');
-  const b = buildBreakdown(sampleStatement);
-  const items = sampleStatement.lineItems;
+  const a = useAnalysis();
+  const b = a.breakdown;
+  const items = a.combined.lineItems;
   const q = query.trim().toLowerCase();
   const shown = q ? items.filter((i) => i.rawName.toLowerCase().includes(q)) : items;
-  const { month, pages } = sampleStatementInfo;
+  const footnote =
+    a.months.length > 1
+      ? `Each amount is the monthly average of ${analysisSource(a)}.`
+      : `Read from ${sampleStatementInfo.pages} pages of ${analysisSource(a)}.`;
 
   return (
     <Screen>
@@ -66,7 +72,7 @@ export default function Fees() {
       ) : null}
 
       <Text variant="caption" tone="inkMuted" style={styles.sectionHeader}>
-        Names are shown as your processor prints them. Read from {pages} pages of your {month} statement.
+        Names are shown as your processor prints them. {footnote}
       </Text>
     </Screen>
   );
