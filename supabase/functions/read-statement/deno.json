@@ -1,0 +1,12 @@
+{
+  "imports": {
+    "@savings/reader": "../../../packages/reader/src/index.ts",
+    "@savings/engine": "../../../packages/engine/src/index.ts",
+    "@anthropic-ai/sdk": "npm:@anthropic-ai/sdk@^1.19.0",
+    "@anthropic-ai/sdk/": "npm:/@anthropic-ai/sdk@^1.19.0/",
+    "zod": "npm:zod@^4.6.7",
+    "@supabase/supabase-js": "npm:@supabase/supabase-js@^2",
+    "@std/encoding/base64": "jsr:@std/encoding@^1/base64"
+  },
+  "unstable": ["sloppy-imports"]
+}
