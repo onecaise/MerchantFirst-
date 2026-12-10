@@ -1,7 +1,7 @@
 import { buildBreakdown, type Breakdown } from './breakdown';
 import type { MerchantProfile, Partner, SavingsOption, StatementData } from './types';
 
-export const ENGINE_VERSION = '0.1.0';
+export const ENGINE_VERSION = '0.2.0';
 export const MAX_OPTIONS = 5;
 
 /** Whether a partner can serve this merchant at all. */
@@ -56,6 +56,9 @@ export function projectMonthlyCost(
 }
 
 /**
+ * @deprecated Spec v1. Spec v2 ranks real partner quotes with `compareQuotes` (quotes.ts).
+ * Kept only for rate guidance until the quotes flow is live; do not build new screens on it.
+ *
  * Rank partners by net first-year savings and return up to five.
  * Rules from the spec: never pad to five; always include "stay and renegotiate" when junk fees exist;
  * affiliated partners (Tap Swipe) are ranked by the same math and flagged, never boosted.
