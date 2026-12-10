@@ -1,4 +1,8 @@
 import { extractText, getDocumentProxy } from 'unpdf';
+import { detectKind, PRECHECK_LIMITS, PRECHECK_MESSAGES, type FileKind, type PrecheckCode } from './rules';
+
+// The limits and messages live in rules.ts so the app can use them without the PDF parser.
+export { detectKind, PRECHECK_LIMITS, PRECHECK_MESSAGES, type FileKind, type PrecheckCode } from './rules';
 
 /**
  * Free checks on an upload, run before any paid AI call. No network, no storage: bytes in, verdict out.
@@ -7,16 +11,6 @@ import { extractText, getDocumentProxy } from 'unpdf';
  * page count → statement keywords in the PDF text. Photos and scanned PDFs have no text to check; they go to
  * the gatekeeper instead.
  */
-
-export const PRECHECK_LIMITS = {
-  maxBytes: 10 * 1024 * 1024,
-  maxPages: 12,
-  minKeywords: 2,
-  /** Less extractable text than this (across all PDFs) means a scan: the keyword check is skipped. */
-  minTextChars: 100,
-  /** Give up on a PDF that takes longer than this to parse. */
-  parseTimeoutMs: 10_000,
-} as const;
 
 /** Words found on card processing statements. Two different ones must appear in a PDF's text. */
 export const STATEMENT_KEYWORDS: ReadonlyArray<{ word: string; pattern: RegExp }> = [
@@ -32,28 +26,6 @@ export const STATEMENT_KEYWORDS: ReadonlyArray<{ word: string; pattern: RegExp }
   { word: 'settlement', pattern: /\bsettlements?\b/i },
   { word: 'chargeback', pattern: /\bcharge\s?backs?\b/i },
 ];
-
-export type FileKind = 'pdf' | 'jpeg' | 'png' | 'heic';
-
-export type PrecheckCode =
-  | 'no_files'
-  | 'too_large'
-  | 'unsupported_type'
-  | 'password_protected'
-  | 'unreadable_pdf'
-  | 'too_many_pages'
-  | 'not_a_statement';
-
-/** Plain-language reasons the app can show as they are. */
-export const PRECHECK_MESSAGES: Record<PrecheckCode, string> = {
-  no_files: 'Add your statement to continue.',
-  too_large: 'This upload is over 10 MB. Try the PDF from your processor, or take a photo of each page instead.',
-  unsupported_type: 'We can read PDFs and photos (JPEG, PNG or HEIC). This file is a different type.',
-  password_protected: 'This PDF is password-protected. Remove the password, then upload it again.',
-  unreadable_pdf: "We couldn't open this PDF. Try downloading it again from your processor.",
-  too_many_pages: 'We read statements of up to 12 pages. Upload just the pages for one month.',
-  not_a_statement: "This doesn't look like a card processing statement.",
-};
 
 export interface CheckedFile {
   kind: FileKind;
@@ -82,17 +54,6 @@ const encoder = new TextEncoder();
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', bytes as Uint8Array<ArrayBuffer>);
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-/** What a file is, from its first bytes. Names and declared types are ignored: they are easy to fake. */
-export function detectKind(bytes: Uint8Array): FileKind | null {
-  const ascii = (start: number, end: number) => String.fromCharCode(...bytes.subarray(start, end));
-  if (bytes.length >= 5 && ascii(0, 5) === '%PDF-') return 'pdf';
-  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'jpeg';
-  if (bytes.length >= 8 && [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((b, i) => bytes[i] === b)) return 'png';
-  // HEIC/HEIF: an ISO box "ftyp" at byte 4, then a HEIF brand.
-  if (bytes.length >= 12 && ascii(4, 8) === 'ftyp' && /^(heic|heix|heim|heis|hevc|hevx|mif1|msf1)$/.test(ascii(8, 12))) return 'heic';
-  return null;
 }
 
 export function countStatementKeywords(text: string): number {

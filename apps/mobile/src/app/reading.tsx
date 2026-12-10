@@ -16,7 +16,8 @@ type Outcome = 'ok' | 'review' | 'cant-read';
 const DESTINATION = { ok: '/fee-check', review: '/review', 'cant-read': '/cant-read' } as const;
 
 /**
- * Reading your statement (Reading.png). With the backend this follows the reader job; for now it
+ * Reading your statement (Reading.png). Upload passes `documentId` (from uploadStatement). With the backend
+ * this follows that document's reader job; for now it
  * steps through the sample statement, then goes to Fee Check, or to the double-checking or
  * can't-read state when previewing (`?outcome=review|cant-read`).
  */
