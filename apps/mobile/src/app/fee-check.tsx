@@ -1,69 +1,97 @@
 import { buildBreakdown } from '@savings/engine';
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { StyleSheet, View } from 'react-native';
 import { PrimaryButton } from '@/components/button';
 import { Card } from '@/components/card';
-import { bucketColorKey, bucketLabel, FeeRing } from '@/components/fee-ring';
+import { bucketColorKey, FeeRing } from '@/components/fee-ring';
 import { PressableScale } from '@/components/pressable-scale';
 import { Screen } from '@/components/screen';
+import { ShareButton } from '@/components/share-button';
 import { Text } from '@/components/text';
-import { sampleStatement } from '@/data/sample';
-import { money, money0, percent } from '@/format';
+import { sampleStatement, sampleStatementInfo } from '@/data/sample';
+import { money, money0, moneyTrim, percent } from '@/format';
 import { space, useColors } from '@/theme';
 
-const BUCKETS = ['interchange', 'card_brand', 'processor_markup', 'junk'] as const;
+/** Fee type labels as the Breakdown.png cards print them. */
+const CARDS = [
+  { bucket: 'interchange', label: 'Interchange' },
+  { bucket: 'card_brand', label: 'Card brands' },
+  { bucket: 'processor_markup', label: 'Processor markup' },
+  { bucket: 'junk', label: 'Junk fees' },
+] as const;
 
-/** Fee Check: hero = the fee ring with the effective rate. Two groups below; details one tap deeper. */
+/**
+ * Fee Check (Breakdown.png): statement month in the header with a share button, the fee ring as hero,
+ * the four fee types as a 2×2 grid, and the junk fee card below. Details one tap deeper.
+ */
 export default function FeeCheck() {
   const c = useColors();
   const b = buildBreakdown(sampleStatement);
-  const junk = b.buckets.junk;
+  const junkCount = b.junkFees.length;
+  const month = sampleStatementInfo.month;
+  const summary = `My card fees for ${month}: ${money(b.totalFeesCents)} on ${money0(b.totalVolumeCents)} of sales, a ${percent(b.effectiveRateBps)} effective rate.`;
   return (
-    <Screen footer={<PrimaryButton title="Get processing quotes" onPress={() => router.push('/quotes')} />}>
+    <Screen footer={<PrimaryButton title="Find ways to pay less" onPress={() => router.push('/questions/1')} />}>
+      <Stack.Screen options={{ title: month, headerRight: () => <ShareButton message={summary} /> }} />
+
       <View style={styles.hero}>
-        <FeeRing buckets={b.buckets}>
+        <FeeRing buckets={b.buckets} size={220}>
           <Text variant="figureXl">{percent(b.effectiveRateBps)}</Text>
           <Text variant="label" tone="inkMuted">effective rate</Text>
         </FeeRing>
-        <Text tone="inkMuted" style={{ textAlign: 'center' }}>
-          {money(b.totalFeesCents)} in fees on {money0(b.totalVolumeCents)} of card sales this month
+        <Text tone="inkMuted" style={styles.center}>
+          <Text variant="headline">{money(b.totalFeesCents)}</Text> in fees on {money0(b.totalVolumeCents)} of sales
         </Text>
       </View>
 
-      {junk > 0 ? (
-        <PressableScale accessibilityRole="button" onPress={() => router.push({ pathname: '/fees', params: { focus: 'junk' } })}>
-          <Card tint="warning" style={styles.row}>
-            <SymbolView name="exclamationmark.triangle.fill" size={22} tintColor={c.warning} />
+      <View style={styles.grid}>
+        {CARDS.map(({ bucket, label }) => (
+          <PressableScale
+            key={bucket}
+            accessibilityRole="button"
+            accessibilityLabel={`${label}: ${money(b.buckets[bucket])}. See line items`}
+            onPress={() => router.push('/fees')}
+            style={styles.cell}>
+            <Card style={styles.feeCard}>
+              <View style={styles.labelRow}>
+                <View style={[styles.dot, { backgroundColor: c[bucketColorKey[bucket]] }]} />
+                <Text variant="label" tone="inkMuted" style={{ flexShrink: 1 }}>{label}</Text>
+              </View>
+              <Text variant="figureMd" tone={bucket === 'junk' ? 'warning' : 'ink'}>{moneyTrim(b.buckets[bucket])}</Text>
+            </Card>
+          </PressableScale>
+        ))}
+      </View>
+
+      {junkCount > 0 ? (
+        <PressableScale
+          accessibilityRole="button"
+          onPress={() =>
+            junkCount === 1
+              ? router.push({ pathname: '/junk-fee', params: { name: b.junkFees[0]!.rawName } })
+              : router.push('/fees')
+          }>
+          <Card tint="warning" style={styles.junkRow}>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text variant="headline">{b.junkFees.length} junk fees to drop</Text>
-              <Text variant="label" tone="inkMuted">{money(junk)} a month · {money0(junk * 12)} a year</Text>
+              <Text variant="headline">{junkCount === 1 ? '1 fee you can drop' : `${junkCount} fees you can drop`}</Text>
+              <Text variant="label" tone="inkMuted">Ask your processor to remove {junkCount === 1 ? 'it' : 'them'}</Text>
             </View>
-            <SymbolView name="chevron.right" size={14} tintColor={c.inkMuted} />
+            <SymbolView name="chevron.right" size={16} weight="semibold" tintColor={c.warning} />
           </Card>
         </PressableScale>
       ) : null}
-
-      <PressableScale accessibilityRole="button" onPress={() => router.push('/fees')}>
-        <Card>
-          {BUCKETS.map((k) => (
-            <View key={k} style={styles.row}>
-              <View style={[styles.dot, { backgroundColor: c[bucketColorKey[k]] }]} />
-              <Text variant="body" style={{ flex: 1 }}>{bucketLabel[k]}</Text>
-              <Text variant="body" tone="inkMuted" style={{ fontVariant: ['tabular-nums'] }}>{money(b.buckets[k])}</Text>
-            </View>
-          ))}
-          <View style={[styles.row, { justifyContent: 'center', paddingTop: space.s1 }]}>
-            <Text variant="label" tone="brand">See every fee</Text>
-          </View>
-        </Card>
-      </PressableScale>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { alignItems: 'center', gap: space.s6, paddingVertical: space.s6 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.s3, minHeight: 28 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
+  hero: { alignItems: 'center', gap: space.s6, paddingTop: space.s4 },
+  center: { textAlign: 'center' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s3 },
+  cell: { flexBasis: '45%', flexGrow: 1 },
+  feeCard: { gap: space.s1, paddingVertical: space.s4 },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: space.s2 },
+  dot: { width: space.s2, height: space.s2, borderRadius: space.s1 },
+  junkRow: { flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingVertical: space.s4 },
 });

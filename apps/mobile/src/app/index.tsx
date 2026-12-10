@@ -1,70 +1,70 @@
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PrimaryButton } from '@/components/button';
-import { PressableScale } from '@/components/pressable-scale';
-import { Screen } from '@/components/screen';
+import { ChoiceGrid, type Choice } from '@/components/choice-tile';
 import { Text } from '@/components/text';
 import { radius, space, useColors } from '@/theme';
 
 type Kind = 'established' | 'new';
 
-/** Welcome: one hero, one question (which kind of business), one primary action. */
+const KINDS: Choice<Kind>[] = [
+  { value: 'established', label: 'I take cards now', icon: 'creditcard' },
+  { value: 'new', label: "I'm just opening", icon: 'house' },
+];
+
+/** Welcome (Main.png): full-bleed brand-soft hero with the statement illustration, one question, one action. */
 export default function Welcome() {
   const c = useColors();
+  const insets = useSafeAreaInsets();
   const [kind, setKind] = useState<Kind>('established');
   return (
-    <Screen footer={<PrimaryButton title="Continue" onPress={() => router.push({ pathname: '/upload', params: { kind } })} />}>
-      <View style={styles.hero}>
-        <View style={[styles.heroIcon, { backgroundColor: c.brandSoft }]}>
-          <SymbolView name="magnifyingglass" size={56} tintColor={c.brand} weight="semibold" />
+    <View style={{ flex: 1, backgroundColor: c.surfaceSunken }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: space.s8 }} contentInsetAdjustmentBehavior="never">
+        <View style={[styles.band, { backgroundColor: c.brandSoft, paddingTop: insets.top + space.s12 }]}>
+          <StatementIllustration />
         </View>
-        <Text variant="title" style={styles.center}>See what you really pay to take cards</Text>
-        <Text tone="inkMuted" style={styles.center}>Free. Every fee named and explained, and real quotes if you can pay less.</Text>
+        <View style={styles.body}>
+          <View style={{ gap: space.s2 }}>
+            <Text variant="title" accessibilityRole="header" style={styles.center}>Stop overpaying to take cards</Text>
+            <Text tone="inkMuted" style={styles.center}>See every fee in plain words.</Text>
+          </View>
+          <ChoiceGrid height="short" choices={KINDS} selected={[kind]} onToggle={setKind} />
+        </View>
+      </ScrollView>
+      <View style={{ paddingHorizontal: space.s4, paddingTop: space.s3, paddingBottom: Math.max(insets.bottom, space.s4) }}>
+        <PrimaryButton title="Continue" onPress={() => router.push({ pathname: '/upload', params: { kind } })} />
       </View>
-      <View style={{ gap: space.s3 }}>
-        <Tile
-          selected={kind === 'established'}
-          icon="building.2"
-          title="I already take cards"
-          detail="Upload a processing statement"
-          onPress={() => setKind('established')}
-        />
-        <Tile
-          selected={kind === 'new'}
-          icon="sparkles"
-          title="I'm just starting"
-          detail="Check a quote or contract you were offered"
-          onPress={() => setKind('new')}
-        />
-      </View>
-    </Screen>
+    </View>
   );
 }
 
-function Tile({ selected, icon, title, detail, onPress }: { selected: boolean; icon: React.ComponentProps<typeof SymbolView>['name']; title: string; detail: string; onPress: () => void }) {
+/** A statement whose lines are the four fee colors, ending in a green "fixed" line. Decorative. */
+function StatementIllustration() {
   const c = useColors();
+  const bar = (color: string, width: `${number}%`) => <View style={[styles.bar, { backgroundColor: color, width }]} />;
   return (
-    <PressableScale
-      haptic
-      onPress={onPress}
-      accessibilityRole="radio"
-      accessibilityState={{ selected }}
-      style={[styles.tile, { backgroundColor: c.surfaceRaised, borderColor: selected ? c.brand : 'transparent' }]}>
-      <SymbolView name={icon} size={26} tintColor={selected ? c.brand : c.inkMuted} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text variant="headline">{title}</Text>
-        <Text variant="label" tone="inkMuted">{detail}</Text>
+    <View style={[styles.sheet, { backgroundColor: c.surfaceRaised }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={[styles.bar, styles.thin, { backgroundColor: c.line, width: '45%' }]} />
+      {bar(c.feeInterchange, '100%')}
+      {bar(c.feeMarkup, '75%')}
+      {bar(c.feeJunk, '45%')}
+      <View style={[styles.done, { backgroundColor: c.brand }]}>
+        <SymbolView name="checkmark" size={16} weight="bold" tintColor={c.onBrand} />
+        <View style={[styles.bar, styles.thin, { flex: 1, backgroundColor: c.onBrand, opacity: 0.7 }]} />
       </View>
-      <SymbolView name={selected ? 'checkmark.circle.fill' : 'circle'} size={24} tintColor={selected ? c.brand : c.line} />
-    </PressableScale>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  hero: { alignItems: 'center', gap: space.s4, paddingTop: space.s12 * 2, paddingBottom: space.s6 },
-  heroIcon: { width: 112, height: 112, borderRadius: 56, alignItems: 'center', justifyContent: 'center', marginBottom: space.s4 },
+  band: { alignItems: 'center', paddingBottom: space.s12 },
+  sheet: { width: space.s12 * 4 - space.s4, borderRadius: radius.lg, padding: space.s6, gap: space.s3 },
+  bar: { height: space.s3, borderRadius: radius.full },
+  thin: { height: space.s2 },
+  done: { flexDirection: 'row', alignItems: 'center', gap: space.s2, borderRadius: radius.full, paddingHorizontal: space.s3, paddingVertical: space.s2, width: '75%' },
+  body: { paddingHorizontal: space.s6, paddingTop: space.s8, gap: space.s8 },
   center: { textAlign: 'center' },
-  tile: { flexDirection: 'row', alignItems: 'center', gap: space.s4, padding: space.s4, minHeight: 72, borderRadius: radius.md, borderWidth: 2 },
 });
