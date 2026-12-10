@@ -35,6 +35,12 @@ export default function Upload() {
             </View>
           ) : null}
           <PrimaryButton title={isNew ? 'Read it' : 'Read statement'} disabled={pages === 0} onPress={read} />
+          <View style={styles.privacy}>
+            <SymbolView name="lock.fill" size={12} tintColor={c.inkMuted} />
+            <Text variant="caption" tone="inkMuted" style={styles.privacyText}>
+              Your statement stays private. Processors only see an anonymous summary if you ask for quotes.
+            </Text>
+          </View>
           {__DEV__ ? <DevPreviews /> : null}
         </>
       }>
@@ -93,5 +99,7 @@ const styles = StyleSheet.create({
   pages: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.s3, paddingBottom: space.s1 },
   thumbs: { flexDirection: 'row' },
   thumb: { width: space.s6, height: space.s8, borderRadius: radius.sm / 2, borderWidth: StyleSheet.hairlineWidth },
+  privacy: { flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start', gap: space.s2, paddingHorizontal: space.s4, paddingTop: space.s1 },
+  privacyText: { flexShrink: 1, textAlign: 'center' },
   dev: { gap: space.s2 },
 });

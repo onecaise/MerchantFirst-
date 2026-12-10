@@ -18,7 +18,7 @@ const SECTIONS: Array<{ bucket: Exclude<Bucket, 'unknown'>; header: string }> = 
 
 /**
  * All line items (LineItems.png): inset grouped sections by fee type, native header search.
- * Names print exactly as the processor wrote them. Junk fees open their explanation sheet.
+ * Names print exactly as the processor wrote them. Every fee opens its explanation sheet.
  */
 export default function Fees() {
   const c = useColors();
@@ -80,12 +80,11 @@ function Row({ item, junk, first }: { item: LineItem; junk: boolean; first: bool
       <Text tone={junk ? 'warning' : 'ink'} style={styles.num}>{money(item.amountCents)}</Text>
     </View>
   );
-  if (!junk) return <View accessible>{content}</View>;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityHint="Explains the fee and how to get it removed"
-      onPress={() => router.push({ pathname: '/junk-fee', params: { name: item.rawName } })}
+      accessibilityHint={junk ? 'Explains the fee and how to get it removed' : 'Explains the fee'}
+      onPress={() => router.push({ pathname: '/fee', params: { name: item.rawName } })}
       style={({ pressed }) => (pressed ? { backgroundColor: c.surfaceSunken } : null)}>
       {content}
     </Pressable>
