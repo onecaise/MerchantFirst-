@@ -36,7 +36,7 @@ export default function RootLayout() {
             <Stack.Screen name="fee-check" options={{ title: '', headerLargeTitle: false }} />
             <Stack.Screen name="fees" options={{ title: 'All line items' }} />
             <Stack.Screen
-              name="junk-fee"
+              name="fee"
               options={{ presentation: 'formSheet', headerShown: false, sheetGrabberVisible: true, sheetAllowedDetents: [0.92] }}
             />
             <Stack.Screen name="questions/[step]" options={{ headerShown: false }} />

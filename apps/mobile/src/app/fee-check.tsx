@@ -69,7 +69,7 @@ export default function FeeCheck() {
           accessibilityRole="button"
           onPress={() =>
             junkCount === 1
-              ? router.push({ pathname: '/junk-fee', params: { name: b.junkFees[0]!.rawName } })
+              ? router.push({ pathname: '/fee', params: { name: b.junkFees[0]!.rawName } })
               : router.push('/fees')
           }>
           <Card tint="warning" style={styles.junkRow}>

@@ -82,7 +82,7 @@ export default function Quotes() {
 
       {others.length || renegotiateYearly > 0 ? (
         <View style={{ gap: space.s3 }}>
-          <Text variant="headline" style={{ paddingTop: space.s2 }}>{best ? 'Also saves money' : 'What you can do'}</Text>
+          <Text variant="figureMd" rounded={false} style={{ paddingTop: space.s2 }}>{best ? 'Also saves money' : 'What you can do'}</Text>
           {others.map((q) => (
             <OptionRow
               key={q.quoteId}

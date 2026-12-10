@@ -9,7 +9,7 @@ Build screens to match these closely: layout, hierarchy, spacing, corner radii, 
 | Upload.png | upload.tsx | |
 | Reading.png | reading.tsx | |
 | Breakdown.png | fee-check.tsx | Fee types are a 2×2 grid of cards; junk fee card below; pill-shaped primary button |
-| JunkFee.png | fees.tsx (junk focus) | |
+| JunkFee.png | fee.tsx (sheet) | Opens from any fee on All line items. Every fee gets its explanation; junk fees also get removal steps and "Copy what to say". |
 | LineItems.png | fees.tsx | |
 | Q1Type.png … Q7Contract.png, Questions.png (= Q2) | questions/[step].tsx | Progress bar and "1/7" sit in the header row next to the back arrow; question is a large title with a one-line subtitle |
 | Review.png | "We're double-checking" state (low-confidence read) | Not built yet |

@@ -12,7 +12,9 @@ The first screens were all-gray grouped lists with every detail on one screen.
 
 ## 2026-12-10: "the mockup wins on visuals"
 The first build of the question and consent screens followed a written brief (progress under the header, "2 of 7", rectangular buttons) and drifted from the approved mockups.
-- **Rule:** the single-screen mockups in `docs/mockups/` decide layout, hierarchy, spacing, corner radii, button shape and copy. Where one disagrees with a brief or with `docs/design-system.md` on visuals, the mockup wins. Where it disagrees with `docs/spec.md` on content, the spec wins.
+- **Rule:** the approved mockups in `docs/mockups/` are now the visual source of truth. They decide layout, hierarchy, spacing, corner radii, button shape and copy. Where one disagrees with a brief or with `docs/design-system.md` on visuals, the mockup wins. Where it disagrees with `docs/spec.md` on content, the spec wins.
+- **Rule:** there are seven business questions, not six. Each is answered with tiles (2-column grid, icon top-left, label below) or full-width radio rows, exactly as its mockup shows (Q1Type.png … Q7Contract.png). This replaces the "six screens, 2×2 tiles" detail in the 2026-12-08 entry; the rest of that entry stands.
+- **Rule:** the step counter sits in the header row with the back chevron and the progress bar ("1/7"), above a large title and a one-line subtitle.
+- **Rule:** buttons are full-width pills. Checkmark rows are for settings and detail screens only.
 - **Rule:** overview boards (`Questions 1 to 7.png`, `Details and states.png`) are reference only; `docs/mockups/rejected-v1/` is never followed.
-- **Rule:** buttons are full-width pills. Question steps use the header row from Q1Type.png (back chevron, progress bar, "1/7"), a large title and a one-line subtitle.
 - **Why:** the owner approved those screens; rebuilding from prose loses what made them feel designed.
