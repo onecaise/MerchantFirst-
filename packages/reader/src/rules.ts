@@ -7,7 +7,7 @@
  */
 
 export const PRECHECK_LIMITS = {
-  /** For the whole upload, every file together. */
+  /** For one document (one month), every file together. Each month is checked on its own. */
   maxBytes: 10 * 1024 * 1024,
   maxPages: 12,
   minKeywords: 2,

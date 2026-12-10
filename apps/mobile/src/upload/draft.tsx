@@ -4,11 +4,14 @@ import * as Haptics from 'expo-haptics';
 import * as ImagePicker from 'expo-image-picker';
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { photoFacts, pdfFacts } from './inspect';
-import { checkDraft, draftId, MAX_PDFS, moveItem, pageCount, pdfCount, removeItem, replaceItem, type DraftItem } from './pages';
+import { addBlockedReason, monthsToRead, type DraftMonth } from './months';
+import { checkDraft, draftId, moveItem, pageCount, removeItem, replaceItem, type DraftItem } from './pages';
 import { prepareUploadFiles, type PreparedPhoto } from './prepare-photo';
 
 /**
- * The statement being added on the Upload screen, shared with the "Your pages" sheet. Holds the page list and
+ * The statements being added on the Upload screen, shared with the "Your pages" sheet. One month is one document:
+ * a single PDF, or photographed pages. `items` is the month being added; "Add another month" puts it aside in
+ * `months` (up to 3 in all). Holds the page list and
  * runs the pickers: PDFs (expo-document-picker), the camera and the photo library (expo-image-picker). Every
  * photo goes through prepareUploadFiles() (JPEG, at most 2,000 px) as it's added, so thumbnails, sizes and the
  * upload all use the converted file.
@@ -23,11 +26,13 @@ export type Notice = { message: string; settings?: boolean } | null;
 const MESSAGES = {
   cameraDenied: 'Camera access is off. Turn it on in Settings to scan pages, or choose a PDF instead.',
   photosDenied: 'Photo access is off. Turn it on in Settings to add photos of your statement.',
-  tooManyPdfs: `Choose up to ${MAX_PDFS} PDFs, one for each month.`,
   failed: "We couldn't add that. Try again.",
 } as const;
 
 interface UploadDraft {
+  /** Months put aside with "Add another month", oldest first. */
+  months: DraftMonth[];
+  /** The month being added. */
   items: DraftItem[];
   /** The app-side precheck on the current list. */
   check: UploadCheck;
@@ -38,9 +43,16 @@ interface UploadDraft {
   scanPage(): Promise<void>;
   retakePage(id: string): Promise<void>;
   choosePhotos(): Promise<void>;
-  choosePdfs(): Promise<void>;
+  choosePdf(): Promise<void>;
   remove(id: string): void;
   move(id: string, delta: -1 | 1): void;
+  /** Puts the month being added aside and starts an empty one. */
+  addMonth(): void;
+  removeMonth(id: string): void;
+  /** Everything to read, in order: the months put aside, then the current one (which is put aside too). */
+  takeMonthsToRead(): DraftMonth[];
+  /** Remembers that a month is uploaded, so a retry after a failure doesn't upload (and read) it twice. */
+  markUploaded(monthId: string, documentId: string): void;
   clear(): void;
 }
 
@@ -69,6 +81,7 @@ function isPermissionError(error: unknown): boolean {
 }
 
 export function UploadDraftProvider({ children }: { children: ReactNode }) {
+  const [months, setMonths] = useState<DraftMonth[]>([]);
   const [items, setItems] = useState<DraftItem[]>([]);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
@@ -103,13 +116,24 @@ export function UploadDraftProvider({ children }: { children: ReactNode }) {
     return item;
   }, []);
 
+  /** A month is one PDF, or photos. Says why if this can't go in, and returns false. */
+  const roomFor = useCallback(
+    (source: DraftItem['source']): boolean => {
+      const reason = addBlockedReason(items, source);
+      if (reason) setNotice({ message: reason });
+      return !reason;
+    },
+    [items],
+  );
+
   const scanPage = useCallback(
     () =>
       run(async () => {
+        if (!roomFor('photo')) return;
         const item = await takePhoto();
         if (item) setItems((list) => [...list, item]);
       }),
-    [run, takePhoto],
+    [run, takePhoto, roomFor],
   );
 
   const retakePage = useCallback(
@@ -124,6 +148,7 @@ export function UploadDraftProvider({ children }: { children: ReactNode }) {
   const choosePhotos = useCallback(
     () =>
       run(async () => {
+        if (!roomFor('photo')) return;
         const result = await ImagePicker.launchImageLibraryAsync({
           mediaTypes: ['images'],
           allowsMultipleSelection: true,
@@ -139,38 +164,33 @@ export function UploadDraftProvider({ children }: { children: ReactNode }) {
         for (const asset of result.assets) added.push(await photoItem(asset.uri));
         setItems((list) => [...list, ...added]);
       }),
-    [run, items],
+    [run, items, roomFor],
   );
 
-  const choosePdfs = useCallback(
+  /** One PDF is one month. */
+  const choosePdf = useCallback(
     () =>
       run(async () => {
-        const room = MAX_PDFS - pdfCount(items);
-        if (room <= 0) {
-          setNotice({ message: MESSAGES.tooManyPdfs });
-          return;
-        }
-        const result = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', multiple: true, copyToCacheDirectory: true });
-        if (result.canceled || result.assets.length === 0) return;
+        if (!roomFor('pdf')) return;
+        const result = await DocumentPicker.getDocumentAsync({ type: 'application/pdf', multiple: false, copyToCacheDirectory: true });
+        const asset = result.canceled ? undefined : result.assets[0];
+        if (!asset) return;
         setBusy(true);
-        const added: DraftItem[] = [];
-        for (const asset of result.assets.slice(0, room)) {
-          added.push({
-            id: draftId(),
-            source: 'pdf',
-            file: { uri: asset.uri, mimeType: 'application/pdf' },
-            facts: await pdfFacts(asset.uri),
-            name: asset.name,
-          });
-        }
-        setItems((list) => [...list, ...added]);
-        if (result.assets.length > room) setNotice({ message: MESSAGES.tooManyPdfs });
+        const item: DraftItem = {
+          id: draftId(),
+          source: 'pdf',
+          file: { uri: asset.uri, mimeType: 'application/pdf' },
+          facts: await pdfFacts(asset.uri),
+          name: asset.name,
+        };
+        setItems([item]);
       }),
-    [run, items],
+    [run, roomFor],
   );
 
   const value = useMemo<UploadDraft>(
     () => ({
+      months,
       items,
       check: checkDraft(items),
       busy,
@@ -179,7 +199,7 @@ export function UploadDraftProvider({ children }: { children: ReactNode }) {
       scanPage,
       retakePage,
       choosePhotos,
-      choosePdfs,
+      choosePdf,
       remove: (id) => {
         setItems((list) => removeItem(list, id));
         setNotice(null);
@@ -188,12 +208,31 @@ export function UploadDraftProvider({ children }: { children: ReactNode }) {
         setItems((list) => moveItem(list, id, delta));
         setNotice(null);
       },
+      addMonth: () => {
+        if (items.length === 0) return;
+        setMonths((list) => [...list, { id: draftId(), items, documentId: null }]);
+        setItems([]);
+        setNotice(null);
+      },
+      removeMonth: (id) => {
+        setMonths((list) => list.filter((m) => m.id !== id));
+        setNotice(null);
+      },
+      takeMonthsToRead: () => {
+        const all = monthsToRead(months, items, draftId());
+        setMonths(all);
+        setItems([]);
+        return all;
+      },
+      markUploaded: (monthId, documentId) =>
+        setMonths((list) => list.map((m) => (m.id === monthId ? { ...m, documentId } : m))),
       clear: () => {
+        setMonths([]);
         setItems([]);
         setNotice(null);
       },
     }),
-    [items, busy, notice, scanPage, retakePage, choosePhotos, choosePdfs],
+    [months, items, busy, notice, scanPage, retakePage, choosePhotos, choosePdf],
   );
 
   return <Context.Provider value={value}>{children}</Context.Provider>;

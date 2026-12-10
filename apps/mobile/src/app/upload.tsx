@@ -4,12 +4,14 @@ import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { PrimaryButton, SecondaryButton } from '@/components/button';
+import { Card } from '@/components/card';
 import { Notice } from '@/components/notice';
 import { PressableScale } from '@/components/pressable-scale';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { radius, space, useColors } from '@/theme';
 import { useUploadDraft } from '@/upload/draft';
+import { canAddMonth, joinDocumentIds, MAX_MONTHS, monthDetail, readTitle, type DraftMonth } from '@/upload/months';
 import { addedLabel, type DraftItem } from '@/upload/pages';
 import { uploadStatement } from '@/upload/storage';
 
@@ -20,40 +22,63 @@ const UPLOAD_FAILED = "We couldn't upload your statement. Check your connection 
  * and "Read statement".
  *
  * - Scan pages: the camera, one page at a time; "Choose from Photos" for pages already photographed.
- * - Choose PDF: up to 3, one per month.
+ * - Choose PDF: one PDF is one month.
  * - Forward email: coming soon.
  * - "N pages added" opens Your pages (pages.tsx): thumbnails, reorder, retake, remove.
+ * - "Add another month (optional)": once a month is ready, puts it aside and starts the next, up to 3 months
+ *   for a steadier average. Each month is its own document and its own read (src/upload/months.ts).
  *
- * The same limits as the server's precheck are checked here first (src/upload/pages.ts), with the same messages,
- * so nobody waits for a rejection. Then uploadStatement() (src/upload/storage.ts) and on to Reading.
+ * The same limits as the server's precheck are checked here first for each month (src/upload/pages.ts), with the
+ * same messages, so nobody waits for a rejection. Then uploadStatement() once per month (src/upload/storage.ts)
+ * and on to Reading with every month's document id.
  */
 export default function Upload() {
   const c = useColors();
   const { kind } = useLocalSearchParams<{ kind?: string }>();
   const isNew = kind === 'new';
   const draft = useUploadDraft();
-  const { items, check, busy } = draft;
-  const [uploading, setUploading] = useState(false);
+  const { months, items, check, busy } = draft;
+  const [uploading, setUploading] = useState<{ done: number; total: number } | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
+  const monthCount = months.length + (items.length > 0 ? 1 : 0);
+  const canRead = monthCount > 0 && (items.length === 0 || check.ok);
+  const full = months.length >= MAX_MONTHS;
+
   const read = async () => {
-    if (!check.ok || uploading) return;
-    setUploading(true);
+    if (!canRead || uploading) return;
+    const all = draft.takeMonthsToRead();
     setUploadError(null);
+    setUploading({ done: 0, total: all.length });
+    const ids: string[] = [];
     try {
-      const documentId = await uploadStatement(items.map((i) => i.file));
+      // One month at a time: each is its own document and read. A month uploaded before a failure keeps its id,
+      // so trying again doesn't upload (or count) it twice.
+      for (const [i, month] of all.entries()) {
+        const documentId = month.documentId ?? (await uploadStatement(month.items.map((p) => p.file)));
+        if (!month.documentId) draft.markUploaded(month.id, documentId);
+        ids.push(documentId);
+        setUploading({ done: i + 1, total: all.length });
+      }
       draft.clear();
-      router.push({ pathname: '/reading', params: { documentId } });
+      router.push({ pathname: '/reading', params: { documentIds: joinDocumentIds(ids) } });
     } catch {
       setUploadError(UPLOAD_FAILED);
     } finally {
-      setUploading(false);
+      setUploading(null);
     }
   };
 
   // One message at a time: what just happened, then why the upload can't go yet, then an upload failure.
   const notice = draft.notice ?? (items.length > 0 && !check.ok ? { message: check.reason } : uploadError ? { message: uploadError } : null);
-  const locked = busy || uploading;
+  const locked = busy || uploading !== null;
+  const subtitle = isNew
+    ? 'Your quote or contract, every page.'
+    : full
+      ? `${MAX_MONTHS} months added.`
+      : months.length > 0
+        ? `Month ${months.length + 1}, optional: one full month, every page.`
+        : 'One full month, every page.';
 
   return (
     <Screen
@@ -65,11 +90,22 @@ export default function Upload() {
               <Text variant="label" tone="inkMuted">Adding page…</Text>
             </View>
           ) : items.length > 0 ? (
-            <PagesAdded items={items} disabled={uploading} />
+            <PagesAdded items={items} disabled={locked} />
+          ) : null}
+          {!isNew && canAddMonth(months, items, check.ok) ? (
+            <SecondaryButton title="Add another month (optional)" disabled={locked} onPress={draft.addMonth} />
           ) : null}
           <PrimaryButton
-            title={uploading ? 'Uploading…' : isNew ? 'Read it' : 'Read statement'}
-            disabled={items.length === 0 || !check.ok || locked}
+            title={
+              uploading
+                ? uploading.total > 1
+                  ? `Uploading ${Math.min(uploading.done + 1, uploading.total)} of ${uploading.total}…`
+                  : 'Uploading…'
+                : isNew
+                  ? 'Read it'
+                  : readTitle(monthCount)
+            }
+            disabled={!canRead || locked}
             onPress={() => void read()}
           />
           <View style={styles.privacy}>
@@ -82,10 +118,12 @@ export default function Upload() {
         </>
       }>
       <Stack.Screen options={{ title: isNew ? 'Add your quote' : 'Add your statement' }} />
-      <Text tone="inkMuted" style={{ marginTop: -space.s4 }}>
-        {isNew ? 'Your quote or contract, every page.' : 'One full month, every page.'}
-      </Text>
+      <Text tone="inkMuted" style={{ marginTop: -space.s4 }}>{subtitle}</Text>
 
+      {months.length > 0 ? <MonthsAdded months={months} disabled={locked} onRemove={draft.removeMonth} /> : null}
+
+      {full ? null : (
+        <>
       <View style={[styles.scanCard, { backgroundColor: c.surfaceRaised }]}>
         <PressableScale
           accessibilityRole="button"
@@ -114,12 +152,51 @@ export default function Upload() {
       </View>
 
       <View style={styles.row}>
-        <SmallOption icon="doc" title="Choose PDF" disabled={locked} onPress={() => void draft.choosePdfs()} />
+        <SmallOption icon="doc" title="Choose PDF" disabled={locked} onPress={() => void draft.choosePdf()} />
         <SmallOption icon="envelope" title="Forward email" detail="Coming soon" disabled />
       </View>
+        </>
+      )}
 
       {notice ? <Notice message={notice.message} settings={'settings' in notice ? notice.settings : undefined} /> : null}
     </Screen>
+  );
+}
+
+/**
+ * The months put aside with "Add another month": an inset list, one row per month ("Month 1", "PDF · 4 pages").
+ * A month not yet uploaded can be removed; one already uploaded (after a failed upload of a later month) shows a
+ * checkmark, since its read has started.
+ */
+function MonthsAdded({ months, disabled, onRemove }: { months: DraftMonth[]; disabled: boolean; onRemove: (id: string) => void }) {
+  const c = useColors();
+  return (
+    <Card style={styles.months}>
+      {months.map((month, i) => (
+        <View key={month.id} style={[styles.monthRow, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
+          <SymbolView name="doc.text" size={20} tintColor={c.brand} />
+          <View style={styles.monthText}>
+            <Text variant="headline">Month {i + 1}</Text>
+            <Text variant="caption" tone="inkMuted">{monthDetail(month.items)}</Text>
+          </View>
+          {month.documentId ? (
+            <View style={styles.monthAction} accessible accessibilityLabel={`Month ${i + 1} uploaded`}>
+              <SymbolView name="checkmark.circle.fill" size={22} tintColor={c.brand} />
+            </View>
+          ) : (
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel={`Remove month ${i + 1}`}
+              accessibilityState={{ disabled }}
+              disabled={disabled}
+              onPress={() => onRemove(month.id)}
+              style={styles.monthAction}>
+              <SymbolView name="minus.circle.fill" size={22} tintColor={c.inkMuted} />
+            </PressableScale>
+          )}
+        </View>
+      ))}
+    </Card>
   );
 }
 
@@ -211,4 +288,8 @@ const styles = StyleSheet.create({
   privacy: { flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start', gap: space.s2, paddingHorizontal: space.s4, paddingTop: space.s1 },
   privacyText: { flexShrink: 1, textAlign: 'center' },
   dev: { gap: space.s2 },
+  months: { paddingVertical: 0, gap: 0 },
+  monthRow: { flexDirection: 'row', alignItems: 'center', gap: space.s3, minHeight: space.rowHeight, paddingVertical: space.s2 },
+  monthText: { flex: 1, gap: 2 },
+  monthAction: { minWidth: space.rowHeight, minHeight: space.rowHeight, alignItems: 'center', justifyContent: 'center', marginRight: -space.s3 },
 });
