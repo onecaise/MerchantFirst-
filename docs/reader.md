@@ -4,12 +4,53 @@ The statement reader turns a merchant's card processing statement (a PDF, or pho
 
 | Piece | Where | What it does |
 |---|---|---|
+| Config | `packages/reader/src/config.ts` | Model names (gatekeeper and reader) and their prices. Override with the `GATEKEEPER_MODEL` / `READER_MODEL` environment variables. |
+| Precheck | `packages/reader/src/precheck.ts` | Free checks before any paid call: file type, size, pages, statement keywords, SHA-256. |
+| Gatekeeper | `packages/reader/src/gatekeeper.ts` | Page 1 only, to the cheap model: is this a card processing statement? Only "yes" goes on. |
+| Limits | `packages/reader/src/limits.ts`, migration `*_read_limits.sql` | Per-user read limits, rejection blocks and the global daily budget. |
 | Extraction schema | `packages/reader/src/schema.ts` | Zod schema for what Claude returns, and `toStatementData()`, which turns it into the engine's `StatementData` with every fee classified into a bucket. |
 | Prompt | `packages/reader/src/prompt.ts` | Plain instructions: read every page, use cents and basis points, never guess an unprinted number, mark computed amounts `isEstimate`. |
-| Claude call | `packages/reader/src/extract.ts` | `extractStatement(client, files)`: one streamed request to the current Sonnet (`READER_MODEL`), with structured output that matches the schema. The caller passes in the client. |
+| Claude call | `packages/reader/src/extract.ts` | `extractStatement(client, files, config)`: one streamed request to the reader model, with structured output that matches the schema. The caller passes in the client. |
 | Confidence | `packages/reader/src/confidence.ts` | `scoreExtraction()`: a 0–1 score plus reasons. Below **0.85** the statement goes to `needs_review` (CLAUDE.md rule 9). |
 | Eval | `scripts/reader-eval/` | Runs the reader on local test statements and reports accuracy. |
-| Edge Function | `supabase/functions/read-statement/` | Skeleton of the production job: Storage → reader → `line_items` + `statement_summaries`. Not deployed. |
+| Edge Function | `supabase/functions/read-statement/` | Skeleton of the production job: auth → limits → precheck → gatekeeper → full read → record cost. Not deployed. |
+
+## Before the paid read
+
+Junk uploads would otherwise cost a full Sonnet read each. Every upload passes these steps in order, and each stops it as soon as one says no:
+
+1. **Auth.** A signed-in, non-anonymous user who owns the document. (Before launch: Apple App Attest, so only our app can call it.)
+2. **Limits.** `can_read_statement()`, below. Nothing has been downloaded yet.
+3. **Precheck** (free, `precheckStatement`):
+   - File type from the file's bytes, not its name: PDF, JPEG, PNG or HEIC.
+   - 10 MB at most for the whole upload, and 12 pages at most (a photo counts as one page).
+   - PDFs with a text layer must contain at least 2 different statement keywords: interchange, discount, batch, assessment, merchant, Visa, Mastercard, Amex, Discover, settlement, chargeback. Photos and scanned PDFs (less than 100 characters of text) skip this check and go to the gatekeeper.
+   - SHA-256 of the upload. If this user already had the identical file read, the earlier result is copied and nothing is paid. If it was turned away by the gatekeeper before, it is turned away again for free.
+4. **Gatekeeper** (`runGatekeeper`): page 1 only, to the gatekeeper model (Haiku), at low effort. It answers yes or no with a fixed reason category (`bank_statement`, `invoice_or_receipt`, …), never free text, and each category has its own message for the app (`GATE_MESSAGES`). A refusal or error never counts as yes.
+5. **Full read** of every page with the reader model (Sonnet).
+6. **Record**: one `statement_reads` row per upload, with its outcome and estimated cost.
+
+Every rejection comes with a plain-language `reason` / `message` the app can show as is, e.g. "This doesn't look like a card processing statement."
+
+HEIC (the iPhone camera's format) passes the precheck, but the Claude API doesn't accept it. The app should convert photos to JPEG before upload. Until it does, the Edge Function turns HEIC away before any paid call.
+
+## Read limits
+
+Migration `supabase/migrations/20261210120000_read_limits.sql` (not yet applied):
+
+| Rule | Default | Setting |
+|---|---|---|
+| Full reads per user, last 24 hours | 5 (also for Monitor subscribers) | `free_daily_reads`, `monitor_daily_reads` |
+| Full reads per user, last 30 days | 10 free, 15 with Monitor (`has_monitor`) | `free_monthly_reads`, `monitor_monthly_reads` |
+| Rejections before a block | 5 inside 24 hours blocks the user for 24 hours | `rejections_to_block`, `rejection_window_hours`, `block_hours` |
+| Global daily budget | $25 of estimated spend per UTC day, all users together; then "Reading is busy, try again later." until midnight UTC | `daily_read_budget_cents` (DAILY_READ_BUDGET_CENTS) |
+
+- The settings live in the one-row table `read_limit_settings`, so an admin can change them without a migration. `READ_LIMITS` in `limits.ts` holds the same defaults, and a test fails if the two drift apart.
+- Only full reads count toward a user's limits (`read`, `needs_review`). Reused results don't count, and neither do our own failures. Rejections count toward the block. Every row's cost counts toward the daily budget.
+- `statement_reads`: users can read their own rows, and only the service role writes. `can_read_statement()` and `daily_read_cost_cents()` can be called only by the service role.
+- Cost is estimated from token usage and the list prices in `config.ts`, added up exactly per upload, then rounded up to whole cents once.
+- The migration also caps the `statements` Storage bucket at 10 MB per file and limits it to statement file types.
+- `supabase/tests/read_limits_check.sql` checks the limits and the RLS once a database exists.
 
 ## Confidence checks
 
@@ -91,7 +132,7 @@ Buckets come from the engine's classifier, using the fee dictionary in `supabase
    npm run reader:eval
    ```
 
-For each statement it prints the confidence score, whether it would go to `needs_review`, the failed-check reasons, and PASS/FAIL for total volume, total fees and each listed bucket (within $1). A summary follows. The exit code is 1 if any statement fails or errors, so CI can use it later.
+For each statement it runs the same precheck and gatekeeper as production and prints whether each passed. A statement production would reject is reported as a failure and not read. For the rest it prints the estimated cost, the confidence score, whether it would go to `needs_review`, the failed-check reasons, and PASS/FAIL for total volume, total fees and each listed bucket (within $1). A summary follows. The exit code is 1 if any statement fails or errors, so CI can use it later.
 
 With no key, or no PDFs in `fixtures/statements/`, it explains what's missing and exits with code 0 without calling the API.
 
@@ -100,5 +141,5 @@ Each run sends every test statement to the API and is billed. Token counts are i
 ## Tuning
 
 - Change the prompt in `prompt.ts` and rerun the eval. Keep the prompt free of dates and per-statement values so it stays cacheable.
-- Change the model in one place, `READER_MODEL` in `extract.ts`. The eval and the Edge Function both read it.
+- Change models in `config.ts` (`DEFAULT_READER_CONFIG`), or for one run: `READER_MODEL=... GATEKEEPER_MODEL=... npm run reader:eval`. The Edge Function reads the same variables. Add the new model's price to `MODEL_PRICES` too; an unknown model is priced as the most expensive one.
 - The 0.85 threshold and the check weights live in `confidence.ts`. Tune them against the eval: a statement that passes every figure but goes to review costs an admin's time; one that fails a figure but skips review shows the merchant a wrong number.

@@ -7,7 +7,7 @@ import {
   EXTRACTION_PROMPT,
   ExpectedResultSchema,
   NEEDS_REVIEW_THRESHOLD,
-  READER_MODEL,
+  DEFAULT_READER_CONFIG,
   scoreExtraction,
   StatementExtractionSchema,
   toStatementData,
@@ -164,8 +164,8 @@ describe('extraction request', () => {
       { mediaType: 'application/pdf', base64: 'JVBERi0=' },
       { mediaType: 'image/jpeg', base64: '/9j/' },
     ]);
-    expect(req.model).toBe(READER_MODEL);
-    expect(READER_MODEL).toBe('claude-sonnet-5-5');
+    expect(req.model).toBe(DEFAULT_READER_CONFIG.readerModel);
+    expect(DEFAULT_READER_CONFIG.readerModel).toBe('claude-sonnet-5-5');
     expect(req.system).toBe(EXTRACTION_PROMPT);
     const content = req.messages[0].content;
     expect(content.map((b) => b.type)).toEqual(['document', 'image', 'text']);
@@ -213,7 +213,7 @@ describe('extractStatement', () => {
         messages: {
           stream(body: unknown) {
             sent.push(body);
-            return { finalMessage: async () => ({ model: READER_MODEL, usage: { input_tokens: 10, output_tokens: 20 }, ...message }) };
+            return { finalMessage: async () => ({ model: DEFAULT_READER_CONFIG.readerModel, usage: { input_tokens: 10, output_tokens: 20 }, ...message }) };
           },
         },
       },

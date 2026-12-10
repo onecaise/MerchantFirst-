@@ -17,7 +17,7 @@ The app reads a merchant's card processing statement (or a processor quote for n
 apps/mobile        Expo app (Expo Router, routes in src/app). Sample data in src/data until Supabase is wired.
 apps/admin         Next.js admin (scaffold with: npx create-next-app@latest apps/admin --ts --app)
 packages/engine    Pure TS: fee classification, breakdown, quote comparison, ranges, multi-statement. No I/O. Fully unit-tested.
-packages/reader    Statement reader: extraction schema, prompt, Claude call, confidence scoring (docs/reader.md). Eval: npm run reader:eval
+packages/reader    Statement reader: precheck, gatekeeper, extraction, confidence, read limits (docs/reader.md). Eval: npm run reader:eval
 supabase/          migrations/, functions/, seed.sql
 docs/              spec.md, build-plan.md, partner-term-sheet.md, design-system.md, design-tokens.json (archive/ = v1, history only)
 ```
