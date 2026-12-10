@@ -12,6 +12,10 @@ import { radius, space, useColors } from '@/theme';
  * Add your statement (Upload.png): one big "Scan pages" card, PDF and email beside each other,
  * a page count and "Read statement". Until the backend and scanner exist, scanning adds sample
  * pages and every path reads the sample statement.
+ *
+ * TODO(scanner, Supabase upload): keep the scanned or picked pages as PickedFile[] and, before uploading to
+ * Storage, pass them through prepareUploadFiles() (src/upload/prepare-photo.ts). Every photo, HEIC included,
+ * then goes up as a JPEG of at most 2,000 px; the server rejects HEIC.
  */
 export default function Upload() {
   const c = useColors();
