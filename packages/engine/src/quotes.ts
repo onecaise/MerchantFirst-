@@ -149,3 +149,32 @@ export function compareQuotes(
     statementsUsed: statements.length,
   };
 }
+
+/**
+ * Stand-in early termination fee when the merchant answers "Not sure" (spec v2, question 7).
+ * Placeholder for a common contract figure; confirm against Phase 0 statements and partner data.
+ */
+export const TYPICAL_EARLY_TERMINATION_FEE_CENTS = 49_500;
+
+/**
+ * "Not sure" about an early termination fee: compare both ways so the merchant sees each outcome.
+ * The fee adds the same switching cost to every quote, so it can drop quotes out of `ranked`
+ * but never reorders the ones that remain.
+ */
+export function compareQuotesEtfUnknown(
+  statements: StatementData[],
+  quotes: SubmittedQuote[],
+  opts: { spreadBps?: number; assumedFeeCents?: number } = {},
+): { withoutFee: QuoteResult; withFee: QuoteResult; assumedFeeCents: number } {
+  const assumedFeeCents = opts.assumedFeeCents ?? TYPICAL_EARLY_TERMINATION_FEE_CENTS;
+  const withoutFee = compareQuotes(statements, { earlyTerminationFeeCents: 0 }, quotes, opts);
+  const withFee = compareQuotes(statements, { earlyTerminationFeeCents: assumedFeeCents }, quotes, opts);
+  const note = `Assumes an early termination fee of $${(assumedFeeCents / 100).toFixed(2)} because you weren't sure. Check your contract for the real amount`;
+  for (const c of [...withFee.ranked, ...withFee.notBetter]) {
+    c.assumptions = c.assumptions.map((a) => (a === 'Includes your current early termination fee' ? note : a));
+  }
+  for (const c of [...withoutFee.ranked, ...withoutFee.notBetter]) {
+    c.assumptions.push("Assumes you can leave your current processor without a fee");
+  }
+  return { withoutFee, withFee, assumedFeeCents };
+}

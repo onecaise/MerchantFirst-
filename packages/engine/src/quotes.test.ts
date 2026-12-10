@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { averageStatements, buildBreakdown, compareQuotes, ENGINE_VERSION, passThroughRange, SAMPLE_STATEMENT, type StatementData, type SubmittedQuote } from './index';
+import { averageStatements, buildBreakdown, compareQuotes, compareQuotesEtfUnknown, ENGINE_VERSION, passThroughRange, SAMPLE_STATEMENT, TYPICAL_EARLY_TERMINATION_FEE_CENTS, type StatementData, type SubmittedQuote } from './index';
 
 const q = (over: Partial<SubmittedQuote> & Pick<SubmittedQuote, 'id' | 'pricing'>): SubmittedQuote => ({
   partnerId: over.id,
@@ -153,5 +153,26 @@ describe('averageStatements', () => {
     const r = compareQuotes([SAMPLE_STATEMENT, month2], noEtf, [icPlus]);
     expect(r.statementsUsed).toBe(2);
     expect(r.ranked[0].assumptions).toContain('Averages your last 2 statements');
+  });
+});
+
+describe('compareQuotesEtfUnknown ("Not sure" about an early termination fee)', () => {
+  it('compares with no fee and with the typical fee, labeling each assumption', () => {
+    const r = compareQuotesEtfUnknown([SAMPLE_STATEMENT], [flat, icPlus]);
+    expect(r.assumedFeeCents).toBe(TYPICAL_EARLY_TERMINATION_FEE_CENTS);
+    expect(r.withoutFee.ranked[0].switchingCostCents).toBe(0);
+    expect(r.withFee.ranked[0].switchingCostCents).toBe(TYPICAL_EARLY_TERMINATION_FEE_CENTS);
+    expect(r.withFee.ranked[0].net12MonthSavingsCents.low).toBe(26_495 * 12 - TYPICAL_EARLY_TERMINATION_FEE_CENTS);
+    expect(r.withFee.ranked[0].assumptions.some((a) => a.startsWith('Assumes an early termination fee of $495.00'))).toBe(true);
+    expect(r.withFee.ranked[0].assumptions).not.toContain('Includes your current early termination fee');
+    expect(r.withoutFee.ranked[0].assumptions).toContain('Assumes you can leave your current processor without a fee');
+  });
+
+  it('keeps the same order; a large fee can only drop quotes into notBetter', () => {
+    const r = compareQuotesEtfUnknown([SAMPLE_STATEMENT], [flat, icPlus], { assumedFeeCents: 100_000 });
+    expect(r.withoutFee.ranked.map((c) => c.quoteId)).toEqual(['ic', 'flat']);
+    // flat saves 2,495/mo = 29,940/yr, less than a $1,000 fee
+    expect(r.withFee.ranked.map((c) => c.quoteId)).toEqual(['ic']);
+    expect(r.withFee.notBetter.map((c) => c.quoteId)).toEqual(['flat']);
   });
 });

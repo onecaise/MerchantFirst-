@@ -20,7 +20,7 @@ export default function FeeCheck() {
   const b = buildBreakdown(sampleStatement);
   const junk = b.buckets.junk;
   return (
-    <Screen footer={<PrimaryButton title="Get processing quotes" onPress={() => router.push('/quotes')} />}>
+    <Screen footer={<PrimaryButton title="Get processing quotes" onPress={() => router.push('/questions/1')} />}>
       <View style={styles.hero}>
         <FeeRing buckets={b.buckets}>
           <Text variant="figureXl">{percent(b.effectiveRateBps)}</Text>
