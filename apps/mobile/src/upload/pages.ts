@@ -2,12 +2,9 @@ import { checkUpload, type UploadCheck, type UploadFacts } from '@savings/reader
 import type { UploadFile } from './prepare-photo';
 
 /**
- * The statement being put together on the Upload screen: PDFs and photographed pages, in the order they'll be
- * read. Pure functions only (no React Native), so they're unit-tested.
+ * The month being put together on the Upload screen: one PDF, or photographed pages in the order they'll be read
+ * (months.ts has the rules across months). Pure functions only (no React Native), so they're unit-tested.
  */
-
-/** "Choose a PDF": one per month, up to three months (spec: up to 3 statements). */
-export const MAX_PDFS = 3;
 
 export interface DraftItem {
   id: string;
@@ -43,10 +40,6 @@ export function moveItem(items: DraftItem[], id: string, delta: -1 | 1): DraftIt
 /** Puts a retaken page where the old one was. */
 export function replaceItem(items: DraftItem[], id: string, item: DraftItem): DraftItem[] {
   return items.map((i) => (i.id === id ? item : i));
-}
-
-export function pdfCount(items: DraftItem[]): number {
-  return items.filter((i) => i.source === 'pdf').length;
 }
 
 /** Total pages, or null while a PDF's page count is unknown. */
@@ -87,7 +80,7 @@ export function pdfDetail(item: DraftItem): string {
   return pages === null ? 'PDF' : `PDF · ${pages} ${pages === 1 ? 'page' : 'pages'}`;
 }
 
-/** The app-side precheck. The server checks everything again. */
+/** The app-side precheck on one month (one document). The server checks everything again. */
 export function checkDraft(items: DraftItem[]): UploadCheck {
   return checkUpload(items.map((i) => i.facts));
 }

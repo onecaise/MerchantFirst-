@@ -9,7 +9,7 @@ Follows `docs/spec.md` (Product Spec v2). The v1 plan is in `docs/archive/build-
 | Mobile | Expo (React Native) + TypeScript + Expo Router; iOS → Android → web |
 | Backend | Supabase (Postgres + RLS, Auth, Storage, Edge Functions). Hosted project created 2026-12-11; until then, local Supabase via the CLI. |
 | Purchases | RevenueCat. Products: `pos_quote` (non-consumable, one time), `monitor_s_monthly/yearly`, `monitor_m_monthly/yearly`, `monitor_l_monthly/yearly` |
-| App Store (iOS) | Lance via MCP in Claude Code |
+| App Store (iOS) | Lance via MCP in Claude Code, once the Apple Developer account is approved. Until then, test in Expo Go. |
 | Google Play (later) | EAS Build / Submit |
 | Statement reader | Claude API, queued job, confidence score + human review |
 | Admin + partner portal | One Next.js app on the same Supabase project |
@@ -31,6 +31,6 @@ Follows `docs/spec.md` (Product Spec v2). The v1 plan is in `docs/archive/build-
 
 ## Open items
 - Hosted Supabase project (tomorrow), then apply migrations and wire auth.
-- Apple Developer enrollment (company, needs D-U-N-S).
+- Apple Developer enrollment (company, needs D-U-N-S). Not approved yet: testing is in Expo Go, no TestFlight builds until it is.
 - Test statements for Phase 0.
 - Final app name and icon.

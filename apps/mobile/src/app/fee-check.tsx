@@ -1,5 +1,5 @@
-import { buildBreakdown } from '@savings/engine';
-import { router, Stack } from 'expo-router';
+import { averageStatements, buildBreakdown } from '@savings/engine';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { StyleSheet, View } from 'react-native';
 import { PrimaryButton } from '@/components/button';
@@ -9,9 +9,10 @@ import { PressableScale } from '@/components/pressable-scale';
 import { Screen } from '@/components/screen';
 import { ShareButton } from '@/components/share-button';
 import { Text } from '@/components/text';
-import { sampleStatement, sampleStatementInfo } from '@/data/sample';
+import { sampleStatement, sampleStatementFor, sampleStatementInfo } from '@/data/sample';
 import { money, money0, moneyTrim, percent } from '@/format';
 import { space, useColors } from '@/theme';
+import { feeCheckTitle, parseDocumentIds } from '@/upload/months';
 
 /** Fee type labels as the Breakdown.png cards print them. */
 const CARDS = [
@@ -24,16 +25,26 @@ const CARDS = [
 /**
  * Fee Check (Breakdown.png): statement month in the header with a share button, the fee ring as hero,
  * the four fee types as a 2×2 grid, and the junk fee card below. Details one tap deeper.
+ *
+ * `documentIds` (from Reading): one per month. Two or three months are combined with the engine's
+ * averageStatements, and the header says "Average of 3 months".
  */
 export default function FeeCheck() {
   const c = useColors();
-  const b = buildBreakdown(sampleStatement);
+  const { documentIds } = useLocalSearchParams<{ documentIds?: string }>();
+  const ids = parseDocumentIds(documentIds);
+  const statements = ids.length > 0 ? ids.map(sampleStatementFor) : [sampleStatement];
+  const b = buildBreakdown(averageStatements(statements));
   const junkCount = b.junkFees.length;
   const month = sampleStatementInfo.month;
-  const summary = `My card fees for ${month}: ${money(b.totalFeesCents)} on ${money0(b.totalVolumeCents)} of sales, a ${percent(b.effectiveRateBps)} effective rate.`;
+  const title = feeCheckTitle(statements.length, month);
+  const summary =
+    statements.length > 1
+      ? `My average monthly card fees over ${statements.length} months: ${money(b.totalFeesCents)} on ${money0(b.totalVolumeCents)} of sales, a ${percent(b.effectiveRateBps)} effective rate.`
+      : `My card fees for ${month}: ${money(b.totalFeesCents)} on ${money0(b.totalVolumeCents)} of sales, a ${percent(b.effectiveRateBps)} effective rate.`;
   return (
     <Screen footer={<PrimaryButton title="Find ways to pay less" onPress={() => router.push('/questions/1')} />}>
-      <Stack.Screen options={{ title: month, headerRight: () => <ShareButton message={summary} /> }} />
+      <Stack.Screen options={{ title, headerRight: () => <ShareButton message={summary} /> }} />
 
       <View style={styles.hero}>
         <FeeRing buckets={b.buckets} size={220}>

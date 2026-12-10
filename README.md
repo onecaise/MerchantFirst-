@@ -19,7 +19,7 @@ scripts/           gen-tokens.mjs (design tokens → apps/mobile/src/theme/token
 npm install
 npm test                  # engine unit tests
 npm run typecheck
-npm run ios               # Expo dev server; press i for the iOS simulator (needs a Mac) or scan with Expo Go
+npm run ios               # Expo dev server; scan the QR code with Expo Go on an iPhone (or press i for the simulator on a Mac)
 npm run tokens            # after changing docs/design-tokens.json
 supabase start && supabase db reset   # local database with both migrations + seed (needs Docker)
 ```

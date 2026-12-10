@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addedLabel, checkDraft, itemTitle, moveItem, pageCount, pdfCount, pdfDetail, removeItem, replaceItem, type DraftItem } from './pages';
+import { addedLabel, checkDraft, itemTitle, moveItem, pageCount, pdfDetail, removeItem, replaceItem, type DraftItem } from './pages';
 
 const photo = (id: string, bytes = 400_000): DraftItem => ({
   id,
@@ -42,7 +42,6 @@ describe('labels', () => {
     expect(addedLabel([photo('a')])).toBe('1 page added');
     expect(addedLabel([pdf('oct', 4), photo('a')])).toBe('5 pages added');
     expect(pageCount([pdf('oct', 4), pdf('nov', 3)])).toBe(7);
-    expect(pdfCount([pdf('oct', 4), photo('a'), pdf('nov', 3)])).toBe(2);
   });
 
   it('says files, not pages, while a PDF could not be counted', () => {

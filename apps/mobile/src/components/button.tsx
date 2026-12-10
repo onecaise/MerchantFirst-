@@ -19,10 +19,15 @@ export function PrimaryButton({ title, onPress, disabled }: { title: string; onP
 }
 
 /** Secondary action: a tinted pill (brand on brand-soft), as in Review.png and CantRead.png. */
-export function SecondaryButton({ title, onPress }: { title: string; onPress: () => void }) {
+export function SecondaryButton({ title, onPress, disabled }: { title: string; onPress: () => void; disabled?: boolean }) {
   const c = useColors();
   return (
-    <PressableScale accessibilityRole="button" onPress={onPress} style={[styles.button, { backgroundColor: c.brandSoft }]}>
+    <PressableScale
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={[styles.button, { backgroundColor: c.brandSoft }, disabled && styles.disabled]}>
       <Text variant="headline" tone="brand">{title}</Text>
     </PressableScale>
   );

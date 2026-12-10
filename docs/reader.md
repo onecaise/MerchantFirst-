@@ -15,6 +15,10 @@ The statement reader turns a merchant's card processing statement (a PDF, or pho
 | Eval | `scripts/reader-eval/` | Runs the reader on local test statements and reports accuracy. |
 | Edge Function | `supabase/functions/read-statement/` | Skeleton of the production job: auth → limits → precheck → gatekeeper → full read → record cost. Not deployed. |
 
+## One document per month
+
+A merchant can add up to 3 months for a steadier average. Each month is its own document: one PDF, or a set of photographed pages. The app calls `uploadStatement` (`apps/mobile/src/upload/storage.ts`) once per month, and each call makes one Storage folder (`statements/<uid>/<document id>/`), one `documents` row and one `read-statement` call. So each month gets its own reservation, passes the limits and the precheck on its own, and counts as one read. When every month is read, Fee Check combines them with the engine's `averageStatements`.
+
 ## Before the paid read
 
 Junk uploads would otherwise cost a full Sonnet read each. Every upload passes these steps in order, and each stops it as soon as one says no:
@@ -23,7 +27,7 @@ Junk uploads would otherwise cost a full Sonnet read each. Every upload passes t
 2. **Limits.** `can_read_statement()`, below. If the read is allowed, it is reserved (a `statement_reads` row with status `reserved`), and every later step updates that row. Nothing has been downloaded yet.
 3. **Precheck** (free, `precheckStatement`):
    - File type from the file's bytes, not its name: PDF, JPEG, PNG or HEIC.
-   - 10 MB at most for the whole upload, and 12 pages at most (a photo counts as one page).
+   - 10 MB at most per document (one month, every file together), and 12 pages at most (a photo counts as one page).
    - PDFs with a text layer must contain at least 2 different statement keywords: interchange, discount, batch, assessment, merchant, Visa, Mastercard, Amex, Discover, settlement, chargeback. Photos and scanned PDFs (less than 100 characters of text) skip this check and go to the gatekeeper.
    - SHA-256 of the upload. If this user already had the identical file read, the earlier result is copied and nothing is paid. If it was turned away by the gatekeeper before, it is turned away again for free.
 4. **Gatekeeper** (`runGatekeeper`): page 1 only, to the gatekeeper model (Haiku), at low effort. It answers yes or no with a fixed reason category (`bank_statement`, `invoice_or_receipt`, …), never free text, and each category has its own message for the app (`GATE_MESSAGES`). A refusal or error never counts as yes.
@@ -125,7 +129,7 @@ Today the read-statement Edge Function does everything in one request. A full re
 
 1. **Edge Function (fast, answers the app in a second or two).** Auth, then `can_read_statement()`, which reserves the read. Then the precheck, the reuse of an identical file, and the gatekeeper. If any step says no, it finishes the reservation and answers with the plain-language reason. If all pass, it saves the gatekeeper's cost on the reservation, sets the document to `queued`, and **enqueues** `{ document_id, read_id }` (Supabase Queues / pgmq). It answers "Reading your statement…".
 2. **Worker (slow, retries).** It takes a job, re-downloads the files, and does the full read with the reader model. Then it classifies the fees, writes `statement_summaries` + `line_items` in one transaction, and finishes the same reservation with its final status (`read` / `needs_review` / `failed`) and total cost. A 429 or 529 from the API goes back on the queue with backoff instead of failing.
-3. **App** shows the reading screen and polls `documents.status` (or subscribes to it with Realtime) until it is `ready`, `needs_review` ("We're double-checking") or `failed`.
+3. **App** shows the reading screen and polls `documents.status` for each month's document (or subscribes to them with Realtime) until every one is `ready`, `needs_review` ("We're double-checking") or `failed`.
 
 Guards that carry over:
 - The worker must finish within the 15-minute reservation window. If it can't, it releases the job, and the next attempt checks the limits again.

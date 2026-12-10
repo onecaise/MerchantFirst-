@@ -1,4 +1,4 @@
-import { SAMPLE_STATEMENT, type SubmittedQuote } from '@savings/engine';
+import { SAMPLE_STATEMENT, type StatementData, type SubmittedQuote } from '@savings/engine';
 
 /**
  * Preview data until Supabase is connected. Processor names are placeholders, not real partners;
@@ -28,6 +28,14 @@ export const sampleQuotes: SubmittedQuote[] = [
 ];
 
 export const fundingLabel: Record<string, string> = { same_day: 'Same-day funding', next_day: 'Next-day funding', two_day: 'Two-day funding' };
+
+/**
+ * One month's statement by document id. Preview: every document reads as the sample statement.
+ * TODO(supabase): load the document's `statement_summaries` + `line_items` (only once its status is `ready`).
+ */
+export function sampleStatementFor(_documentId: string): StatementData {
+  return SAMPLE_STATEMENT;
+}
 
 /** Sample statement details shown on screens (Breakdown.png, LineItems.png). Preview only. */
 export const sampleStatementInfo = { month: 'October', pages: 4 } as const;
