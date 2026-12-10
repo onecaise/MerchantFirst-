@@ -7,8 +7,12 @@
  * the engine's breakdown with fixtures/statements/<name>.expected.json: total volume, total fees and each fee bucket,
  * within $1. Also prints the confidence score and whether the statement would go to needs_review.
  *
+ * Each statement goes through the same steps as production: the free precheck, then the gatekeeper (page 1, cheap
+ * model), then the full read. A statement that production would reject is reported as a failure and not read.
+ *
  * Privacy (CLAUDE.md rule 7): this prints figures and pass/fail only. It never prints fee names, processor names,
- * merchant details or any other statement text, and it sends the PDF nowhere but the extraction call.
+ * merchant details or any other statement text, and it sends the PDF nowhere but the Claude API calls. The
+ * gatekeeper's reason is a fixed category, so it is safe to print.
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { buildBreakdown, type Bucket, type FeeDictionaryEntry } from '@savings/engine';
@@ -18,12 +22,17 @@ import {
   ExpectedResultSchema,
   extractStatement,
   NEEDS_REVIEW_THRESHOLD,
-  READER_MODEL,
+  precheckStatement,
+  readerConfigFromEnv,
+  runGatekeeper,
   scoreExtraction,
+  toCostCents,
   toStatementData,
+  toStatementFile,
   type ExpectedResult,
+  type StatementFile,
 } from '@savings/reader';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,8 +40,6 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const STATEMENTS_DIR = join(ROOT, 'fixtures', 'statements');
 const ENV_FILE = join(ROOT, '.env');
 const SEED_FILE = join(ROOT, 'supabase', 'seed.sql');
-/** The API's per-request limit is 32 MB; base64 adds a third. */
-const MAX_PDF_BYTES = 24 * 1024 * 1024;
 
 function money(cents: number): string {
   const sign = cents < 0 ? '-' : '';
@@ -113,8 +120,9 @@ async function main() {
 
   const dictionary = loadDictionary();
   const client = new Anthropic();
+  const config = readerConfigFromEnv((name) => process.env[name]);
   console.log(
-    `Reader eval: ${pdfs.length} statement${pdfs.length === 1 ? '' : 's'}, model ${READER_MODEL}, ` +
+    `Reader eval: ${pdfs.length} statement${pdfs.length === 1 ? '' : 's'}, gatekeeper ${config.gatekeeperModel}, reader ${config.readerModel}, ` +
       `tolerance ${money(EVAL_TOLERANCE_CENTS)}, review below ${NEEDS_REVIEW_THRESHOLD}, ${dictionary.length} dictionary aliases.\n`,
   );
 
@@ -126,16 +134,16 @@ async function main() {
   let inputTokens = 0;
   let outputTokens = 0;
   let failures = 0;
+  let precheckPassed = 0;
+  let gatekeeperPassed = 0;
+  let totalCostCents = 0;
+  /** After a 401, keep running the free precheck on the rest but make no more API calls. */
+  let keyRejected = false;
 
   for (const pdf of pdfs) {
     const name = basename(pdf, '.pdf');
     console.log(`── ${name}`);
 
-    if (statSync(pdf).size > MAX_PDF_BYTES) {
-      console.log('   SKIP  PDF is over 24 MB; split it or lower the scan resolution.\n');
-      failures++;
-      continue;
-    }
     const expected = loadExpected(pdf);
     if (expected === 'invalid') {
       console.log(`   SKIP  ${name}.expected.json does not match the expected format (see docs/reader.md).\n`);
@@ -143,15 +151,63 @@ async function main() {
       continue;
     }
 
-    let result;
-    try {
-      result = await extractStatement(client, [{ mediaType: 'application/pdf', base64: readFileSync(pdf).toString('base64') }]);
-    } catch (error) {
-      console.log(`   FAIL  ${describeApiError(error)}\n`);
+    // 1. Precheck: free, no API call.
+    const bytes = new Uint8Array(readFileSync(pdf));
+    const pre = await precheckStatement([bytes]);
+    if (!pre.ok) {
+      console.log(`   precheck    FAIL  ${pre.code}: production would reject this upload (${pre.reason})\n`);
       failures++;
-      if (error instanceof Anthropic.AuthenticationError) break;
       continue;
     }
+    precheckPassed++;
+    console.log(
+      `   precheck    PASS  ${pre.pages} page${pre.pages === 1 ? '' : 's'}, ` +
+        (pre.keywordCheck === 'passed' ? `${pre.keywordsFound} statement keywords` : 'no text layer (scan): keyword check skipped'),
+    );
+    const files = [toStatementFile(bytes, 'pdf') as StatementFile];
+
+    if (keyRejected) {
+      console.log('   gatekeeper  SKIP  API key rejected\n');
+      failures++;
+      continue;
+    }
+
+    // 2. Gatekeeper: page 1, cheap model.
+    let costMicro = 0;
+    let gate;
+    try {
+      gate = await runGatekeeper(client, files, config);
+    } catch (error) {
+      console.log(`   gatekeeper  FAIL  ${describeApiError(error)}\n`);
+      failures++;
+      if (error instanceof Anthropic.AuthenticationError) keyRejected = true;
+      continue;
+    }
+    costMicro += gate.costMicroCents;
+    if (gate.verdict !== 'yes') {
+      totalCostCents += toCostCents(costMicro);
+      const why = gate.verdict === 'no' ? `said no (${gate.reason})` : `errored (${gate.error})`;
+      console.log(`   gatekeeper  FAIL  ${why}: production would not read this statement\n`);
+      failures++;
+      continue;
+    }
+    gatekeeperPassed++;
+    console.log(`   gatekeeper  PASS  (cost so far ~${money(toCostCents(costMicro))})`);
+
+    // 3. Full read.
+    let result;
+    try {
+      result = await extractStatement(client, files, config);
+    } catch (error) {
+      totalCostCents += toCostCents(costMicro);
+      console.log(`   FAIL  ${describeApiError(error)}\n`);
+      failures++;
+      if (error instanceof Anthropic.AuthenticationError) keyRejected = true;
+      continue;
+    }
+    costMicro += result.costMicroCents;
+    const costCents = toCostCents(costMicro);
+    totalCostCents += costCents;
     if (!result.ok) {
       const why = { refused: 'Claude declined to read it', truncated: 'the response hit the token limit', unparseable: 'the response did not match the schema' };
       console.log(`   FAIL  ${why[result.error]}.\n`);
@@ -167,7 +223,7 @@ async function main() {
     const breakdown = buildBreakdown(toStatementData(extraction, dictionary));
 
     console.log(
-      `   confidence ${confidence.score.toFixed(2)}  needs_review ${confidence.needsReview ? 'yes' : 'no'}  ` +
+      `   cost ~${money(costCents)}  confidence ${confidence.score.toFixed(2)}  needs_review ${confidence.needsReview ? 'yes' : 'no'}  ` +
         `pages ${extraction.pagesRead}  line items ${extraction.lineItems.length}  ` +
         `estimates ${extraction.lineItems.filter((i) => i.isEstimate).length}  pricing ${extraction.pricingModel}`,
     );
@@ -201,10 +257,13 @@ async function main() {
   }
 
   console.log('── Summary');
+  console.log(`   ${'passed precheck'.padEnd(26)}${precheckPassed} of ${pdfs.length}`);
+  console.log(`   ${'passed gatekeeper'.padEnd(26)}${gatekeeperPassed} of ${precheckPassed}`);
   console.log(`   ${'statements fully correct'.padEnd(26)}${statementsPassed} of ${statementsScored} with expected results`);
   console.log(`   ${`figures within ${money(EVAL_TOLERANCE_CENTS)}`.padEnd(26)}${figuresPassed} of ${figuresTotal}`);
   console.log(`   ${'sent to needs_review'.padEnd(26)}${reviewCount} of ${pdfs.length}`);
-  console.log(`   ${'tokens'.padEnd(26)}${inputTokens.toLocaleString('en-US')} in, ${outputTokens.toLocaleString('en-US')} out`);
+  console.log(`   ${'tokens'.padEnd(26)}${inputTokens.toLocaleString('en-US')} in, ${outputTokens.toLocaleString('en-US')} out (full reads)`);
+  console.log(`   ${'estimated cost'.padEnd(26)}${money(totalCostCents)}`);
   process.exitCode = failures > 0 ? 1 : 0;
 }
 
