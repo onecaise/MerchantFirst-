@@ -1,14 +1,14 @@
 # Business Savings App — instructions for Claude Code
 
-The app reads a merchant's card processing statement (or a processor quote for new businesses), shows exactly what they pay, and ranks up to five real savings options. Full product spec: `docs/spec.md`. Build order and open decisions: `docs/build-plan.md`. Read both before starting a new phase.
+The app reads a merchant's card processing statement (or a processor quote for new businesses) and, for free, shows exactly what they pay and ranks real processing quotes from Tap Swipe and partner processors. Paid products: POS Quote (one time) and Monitor (monthly, by card volume). Full product spec (v2): `docs/spec.md`. Build order and open decisions: `docs/build-plan.md`. Read both before starting a new phase.
 
 ## Stack
 - **Mobile:** Expo (React Native) + TypeScript + Expo Router, in `apps/mobile`. iOS first, then Android, then web from the same codebase.
-- **Admin panel:** Next.js + TypeScript in `apps/admin` (partners, pricing, fee dictionary, interchange tables, review queue, leads).
+- **Admin panel + partner portal:** one Next.js + TypeScript app in `apps/admin`. Admin: fee dictionary, interchange tables, review queue, partner coverage, POS catalog. Partner portal: anonymous quote requests, quote submission in the standard format, leads.
 - **Backend:** Supabase — Postgres with RLS, Auth, private Storage bucket `statements`, Edge Functions (Deno) in `supabase/functions`.
-- **Subscriptions:** RevenueCat (App Store + Google Play). Its webhook is the ONLY thing that sets `profiles.tier`. Product IDs: `basic_monthly`, `silver_monthly`, `gold_monthly` (keep identical in App Store Connect, RevenueCat and code).
+- **Purchases:** RevenueCat (App Store + Google Play). Its webhook is the ONLY thing that records purchases (`pos_quote_purchases`) and subscriptions (`monitor_subscriptions`). Product IDs: `pos_quote` (one time), `monitor_s_monthly`, `monitor_s_yearly`, `monitor_m_monthly`, `monitor_m_yearly`, `monitor_l_monthly`, `monitor_l_yearly`. Keep them identical in App Store Connect, RevenueCat and code.
 - **Statement reading:** Claude API (PDF/image input → JSON matching `LineItem[]`), run from a queued Edge Function job, never from the app.
-- **App Store (iOS):** Lance (lance.app), connected to Claude Code as an MCP server: `npx add-mcp https://api.lance.app/mcp`. Lance builds, signs and uploads on its cloud Mac, handles TestFlight, review submissions and rejection fixes, creates the in-app purchase products, and manages the listing (screenshots, icon, metadata). Use Lance for anything in App Store Connect; don't hand-roll Xcode/fastlane steps.
+- **App Store (iOS):** Lance (lance.app), connected to Claude Code as an MCP server: `npx add-mcp https://api.lance.app/mcp`. Lance builds, signs and uploads on its cloud Mac, handles TestFlight, review submissions and rejection fixes, creates the in-app purchase and subscription products, and manages the listing (screenshots, icon, metadata). Use Lance for anything in App Store Connect; don't hand-roll Xcode/fastlane steps.
 - **In-app purchases at runtime:** Lance creates the subscription products in App Store Connect; the app still needs purchase code. Use RevenueCat (react-native-purchases) with product IDs matching what Lance created.
 - **Google Play (later):** Lance covers Apple only. Use EAS Build + EAS Submit for Android when that phase starts.
 
@@ -16,9 +16,9 @@ The app reads a merchant's card processing statement (or a processor quote for n
 ```
 apps/mobile        Expo app (scaffold with: npx create-expo-app@latest apps/mobile -t default)
 apps/admin         Next.js admin (scaffold with: npx create-next-app@latest apps/admin --ts --app)
-packages/engine    Pure TS: fee classification, breakdown, savings ranking. No I/O. Fully unit-tested.
+packages/engine    Pure TS: fee classification, breakdown, quote comparison, ranges, multi-statement. No I/O. Fully unit-tested.
 supabase/          migrations/, functions/, seed.sql
-docs/              spec.md, build-plan.md
+docs/              spec.md, build-plan.md, partner-term-sheet.md, design-system.md, design-tokens.json (archive/ = v1, history only)
 ```
 
 ## Commands
@@ -30,17 +30,18 @@ docs/              spec.md, build-plan.md
 ## Rules (non-negotiable)
 1. **Money is integer cents; rates are basis points.** Never use floats for stored money. Round only at the final step.
 2. **All savings math lives in `packages/engine`** and is unit-tested. Apps and Edge Functions call it; they never re-implement it.
-3. **Every figure must trace back** to the statement and the partner's stored pricing. Push each assumption into `assumptions[]`.
-4. **Never pad to five options.** If no partner beats current pricing, say so. Always offer "stay and renegotiate" when junk fees exist.
-5. **Affiliated partners (Tap Swipe) are ranked by the same math** — no boosts, no tie-breaks in their favor — and flagged `is_affiliated` so the UI discloses it.
+3. **Every figure must trace back** to the statement and a submitted partner quote. Push each assumption into `assumptions[]`. Anything that depends on estimated interchange is shown as a range.
+4. **Never pad the quote list.** If no quote beats current pricing, say so and show the renegotiation script.
+5. **Tap Swipe is ranked by the same math** as every partner — no boosts, no tie-breaks in its favor — and flagged `is_affiliated` so the UI discloses it. Tap Swipe's sales team never sees other partners' quotes or merchant statements.
+5a. **Partners see only the anonymous summary** (`quote_requests.summary`) until the merchant taps Connect. Never put a business name, owner, address or account number in the summary.
 6. **No "guaranteed savings" language** anywhere in UI copy.
 7. **Merchant data is sensitive** (merchant IDs, bank deposit details). Never log statement contents or line items. Never send them anywhere except the extraction call. Merchants can delete their uploads, and deletion removes Storage files too.
-8. **RLS on every table.** New tables ship with policies in the same migration. Contracted partner pricing is admin-only; merchants see `partners_public`.
+8. **RLS on every table.** New tables ship with policies in the same migration. Partner quotes are visible to the merchant who requested them and to the partner who wrote them, never to other partners; merchants see partner names through `partners_public`.
 9. **Low-confidence extractions** (`confidence < 0.85`, tune later) go to `needs_review` and are not shown to the merchant until an admin approves them.
 10. Schema changes = new migration file. Never edit an applied migration.
 
 ## Design (a clean UI is mandatory)
-- Read `DESIGN.md` first: rules from the owner's design reviews. Add to it (via `learn-taste`) whenever the owner corrects a design.
+- Start every screen from `DESIGN.md` and the approved canvas. Read `DESIGN.md` first: rules from the owner's design reviews. Add to it (via `learn-taste`) whenever the owner corrects a design.
 - Source of truth: `docs/design-system.md` (brand book) and `docs/design-tokens.json` (colors in light + dark, type, spacing, radius). Approved screen mockups: the "Business Savings — Basic tier screens" design canvas. Build screens to match them.
 - Map the tokens into the NativeWind/Tailwind theme once. Components use theme names only: no raw hex, no ad-hoc pixel values.
 - Skills in `.claude/skills/` (all from emilkowalski/skills, MIT). Which to use where:
