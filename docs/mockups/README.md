@@ -6,7 +6,8 @@ Build screens to match these closely: layout, hierarchy, spacing, corner radii, 
 | Mockup | App screen (apps/mobile/src/app) | Notes |
 | --- | --- | --- |
 | Main.png | index.tsx (Welcome / home) | |
-| Upload.png | upload.tsx | |
+| Upload.png | upload.tsx | "Forward email" is shown as Coming soon (disabled). "Choose from Photos" sits inside the Scan card. |
+| (none) | pages.tsx (sheet) | Opens from "N pages added" on Upload: thumbnails in reading order, a native menu per page (Move up, Move down, Retake, Remove). |
 | Reading.png | reading.tsx | |
 | Breakdown.png | fee-check.tsx | Fee types are a 2×2 grid of cards; junk fee card below; pill-shaped primary button |
 | JunkFee.png | fee.tsx (sheet) | Opens from any fee on All line items. Every fee gets its explanation; junk fees also get removal steps and "Copy what to say". |

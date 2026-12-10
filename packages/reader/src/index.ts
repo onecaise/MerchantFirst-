@@ -1,6 +1,7 @@
 export * from './config';
 export * from './schema';
 export * from './prompt';
+export * from './rules';
 export * from './precheck';
 export * from './files';
 export * from './gatekeeper';

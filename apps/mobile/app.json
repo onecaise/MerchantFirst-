@@ -35,6 +35,14 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Business Savings uses the camera to scan the pages of your card processing statement, so it can show what you pay.",
+          "photosPermission": "Business Savings opens your photos so you can choose pictures of your card processing statement.",
+          "microphonePermission": false
+        }
       ]
     ],
     "experiments": {
