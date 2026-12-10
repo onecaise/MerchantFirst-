@@ -1,7 +1,7 @@
 import { Host as UniversalHost, Picker as UniversalPicker } from '@expo/ui';
 import { Host, Picker, Text as SwiftText } from '@expo/ui/swift-ui';
 import { pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
-import { compareQuotes, compareQuotesEtfUnknown, type QuoteComparison, type QuoteResult } from '@savings/engine';
+import type { QuoteComparison, QuoteResult } from '@savings/engine';
 import { router, Stack } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
@@ -10,8 +10,10 @@ import { PressableScale } from '@/components/pressable-scale';
 import { Screen } from '@/components/screen';
 import { ShareButton } from '@/components/share-button';
 import { Text } from '@/components/text';
-import { fundingLabel, sampleQuotes, sampleStatement, sampleStatementInfo } from '@/data/sample';
+import { fundingLabel, sampleQuotes } from '@/data/sample';
 import { money0, moneyRange } from '@/format';
+import { useAnalysis } from '@/state/analysis';
+import { analysisSource, quotesFor } from '@/state/combined';
 import { earlyTerminationInput, useQuestions } from '@/state/questions';
 import { radius, space, useColors } from '@/theme';
 
@@ -25,27 +27,24 @@ type FeeView = 'without' | 'with';
  */
 export default function Quotes() {
   const c = useColors();
+  const analysis = useAnalysis();
   const { answers } = useQuestions();
   const etf = earlyTerminationInput(answers);
   const [feeView, setFeeView] = useState<FeeView>('without');
   const [connectNote, setConnectNote] = useState(false);
 
-  let result: QuoteResult;
-  let unsure: { assumedFeeCents: number } | null = null;
-  if (etf === 'unknown') {
-    const both = compareQuotesEtfUnknown([sampleStatement], sampleQuotes);
-    result = feeView === 'with' ? both.withFee : both.withoutFee;
-    unsure = { assumedFeeCents: both.assumedFeeCents };
-  } else {
-    result = compareQuotes([sampleStatement], { earlyTerminationFeeCents: etf }, sampleQuotes);
-  }
+  // Every month goes to the engine, which averages them: the same combined statement as Fee Check.
+  const quotes = quotesFor(analysis, etf, sampleQuotes);
+  const result: QuoteResult = feeView === 'with' && quotes.withFee ? quotes.withFee : quotes.result;
+  const unsure = quotes.assumedFeeCents != null ? { assumedFeeCents: quotes.assumedFeeCents } : null;
+  const source = analysisSource(analysis);
 
   const [best, ...others] = result.ranked;
   const quoteById = new Map(sampleQuotes.map((q) => [q.id, q]));
   const renegotiateYearly = result.renegotiate.monthlyCents * 12;
   const junkCount = result.renegotiate.junkFees.length;
   const shareText = best
-    ? `${best.partnerName} could save my business ${moneyRange(best.net12MonthSavingsCents)} in the first year, based on my ${sampleStatementInfo.month} card statement.`
+    ? `${best.partnerName} could save my business ${moneyRange(best.net12MonthSavingsCents)} in the first year, based on ${analysisSource(analysis, 'my')}.`
     : `None of my processing quotes beat my current pricing.`;
 
   return (
@@ -110,7 +109,7 @@ export default function Quotes() {
       ) : null}
 
       <Text variant="caption" tone="inkMuted" style={styles.centerText}>
-        Sample quotes for preview. Estimates from your {sampleStatementInfo.month} statement, ranked only by what you'd keep in the first
+        Sample quotes for preview. Estimates from {source}, ranked only by what you'd keep in the first
         12 months after any cost to switch. Tap Swipe runs this app and is ranked the same way. We may earn a referral fee; it never
         changes the ranking.
       </Text>

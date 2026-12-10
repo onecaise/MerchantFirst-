@@ -6,9 +6,10 @@ import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, 
 import Svg, { Circle } from 'react-native-svg';
 import { Card } from '@/components/card';
 import { Text } from '@/components/text';
-import { sampleStatement, sampleStatementInfo } from '@/data/sample';
+import { sampleStatementInfo } from '@/data/sample';
+import { useAnalysis } from '@/state/analysis';
 import { space, useColors } from '@/theme';
-import { joinDocumentIds, parseDocumentIds } from '@/upload/months';
+import { parseDocumentIds } from '@/upload/months';
 
 const RING = space.s12 * 3;
 const STROKE = space.s3;
@@ -18,36 +19,35 @@ const DESTINATION = { ok: '/fee-check', review: '/review', 'cant-read': '/cant-r
 
 /**
  * Reading your statement (Reading.png). Upload passes `documentIds`: one per month, comma-separated (from
- * uploadStatement, once per month). With the backend this follows each document's reader job and goes on when
- * all are done; for now it steps through the sample statement, then goes to Fee Check with the same ids, or to
- * the double-checking or can't-read state when previewing (`?outcome=review|cant-read`).
+ * uploadStatement, once per month). It puts them in the shared analysis (useAnalysis), which every later screen
+ * reads. With the backend this follows each document's reader job and goes on when all are done; for now it
+ * steps through the months, then goes to Fee Check, or to the double-checking or can't-read state when
+ * previewing (`?outcome=review|cant-read`).
  */
 export default function Reading() {
   const c = useColors();
   const { outcome: raw, documentIds: idsParam } = useLocalSearchParams<{ outcome?: string; documentIds?: string }>();
   const outcome: Outcome = raw === 'review' || raw === 'cant-read' ? raw : 'ok';
-  const ids = parseDocumentIds(idsParam);
-  const documentIds = joinDocumentIds(ids);
-  const monthCount = Math.max(1, ids.length);
+  const { months, setDocuments } = useAnalysis();
   const [done, setDone] = useState(0);
+  useEffect(() => setDocuments(parseDocumentIds(idsParam)), [idsParam, setDocuments]);
+  const monthCount = months.length;
+  const lineItemCount = months.reduce((n, m) => n + m.lineItems.length, 0);
 
   const steps = [
     monthCount > 1 ? `Found ${monthCount} months` : `Found ${sampleStatementInfo.pages} pages`,
-    `Read ${sampleStatement.lineItems.length * monthCount} line items`,
+    `Read ${lineItemCount} line items`,
     'Sorting every fee',
   ];
 
   useEffect(() => {
     if (done >= steps.length) {
-      const t = setTimeout(
-        () => router.replace(outcome === 'ok' && documentIds ? { pathname: DESTINATION.ok, params: { documentIds } } : DESTINATION[outcome]),
-        300,
-      );
+      const t = setTimeout(() => router.replace(DESTINATION[outcome]), 300);
       return () => clearTimeout(t);
     }
     const t = setTimeout(() => setDone((d) => d + 1), 700);
     return () => clearTimeout(t);
-  }, [done, outcome, steps.length, documentIds]);
+  }, [done, outcome, steps.length]);
 
   return (
     <View style={[styles.screen, { backgroundColor: c.surfaceSunken }]}>
