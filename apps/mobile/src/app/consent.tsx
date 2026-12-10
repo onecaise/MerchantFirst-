@@ -45,14 +45,10 @@ export default function Consent() {
 
   return (
     <Screen footer={<PrimaryButton title="Send to processors" onPress={() => router.push('/quotes')} />}>
-      <View style={styles.hero}>
-        <View style={[styles.heroIcon, { backgroundColor: c.brandSoft }]}>
-          <SymbolView name="lock.shield" size={44} tintColor={c.brand} weight="semibold" />
-        </View>
-        <Text variant="title" accessibilityRole="header" style={styles.center}>What processors will see</Text>
-        <Text tone="inkMuted" style={styles.center}>
-          Processors that serve businesses like yours get an anonymous summary and reply with quotes within 3 business days.
-        </Text>
+      {/* No mockup: styled like Questions.png and Review.png (large title, one-line subtitle, cards, pill button). */}
+      <View style={{ gap: space.s2 }}>
+        <Text variant="title" accessibilityRole="header">What processors will see</Text>
+        <Text tone="inkMuted">Anonymous until you choose to connect.</Text>
       </View>
 
       <View style={{ gap: space.s2 }}>
@@ -85,7 +81,7 @@ export default function Consent() {
           ))}
         </Card>
         <Text variant="caption" tone="inkMuted" style={styles.sectionHeader}>
-          A processor gets your contact details only if you choose to connect with them.
+          Processors that serve businesses like yours reply within 3 business days. One gets your contact details only if you connect with them.
         </Text>
       </View>
     </Screen>
@@ -93,10 +89,7 @@ export default function Consent() {
 }
 
 const styles = StyleSheet.create({
-  hero: { alignItems: 'center', gap: space.s4, paddingTop: space.s4 },
-  heroIcon: { width: space.s12 * 2, height: space.s12 * 2, borderRadius: space.s12, alignItems: 'center', justifyContent: 'center' },
-  center: { textAlign: 'center' },
   sectionHeader: { paddingHorizontal: space.s4 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.s3, minHeight: space.rowHeight, paddingVertical: space.s2, flexWrap: 'wrap' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.s3, minHeight: space.rowHeight, paddingVertical: space.s3, flexWrap: 'wrap' },
   value: { flex: 1, textAlign: 'right', minWidth: '40%' },
 });

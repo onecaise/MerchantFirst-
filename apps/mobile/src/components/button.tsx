@@ -3,7 +3,7 @@ import { radius, space, useColors } from '@/theme';
 import { PressableScale } from './pressable-scale';
 import { Text } from './text';
 
-/** One primary (brand) button per screen. */
+/** One primary (brand) button per screen. Full-width pill. */
 export function PrimaryButton({ title, onPress, disabled }: { title: string; onPress: () => void; disabled?: boolean }) {
   const c = useColors();
   return (
@@ -18,16 +18,25 @@ export function PrimaryButton({ title, onPress, disabled }: { title: string; onP
   );
 }
 
+/** Secondary action: a tinted pill (brand on brand-soft), as in Review.png and CantRead.png. */
 export function SecondaryButton({ title, onPress }: { title: string; onPress: () => void }) {
+  const c = useColors();
   return (
-    <PressableScale accessibilityRole="button" onPress={onPress} style={styles.button}>
+    <PressableScale accessibilityRole="button" onPress={onPress} style={[styles.button, { backgroundColor: c.brandSoft }]}>
       <Text variant="headline" tone="brand">{title}</Text>
     </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
-  button: { minHeight: 50, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.s4 },
+  button: {
+    minHeight: space.s12 + space.s1,
+    borderRadius: radius.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space.s6,
+    paddingVertical: space.s3,
+  },
   /** iOS dims disabled filled buttons rather than graying them. */
   disabled: { opacity: 0.35 },
 });

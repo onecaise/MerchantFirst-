@@ -1,47 +1,46 @@
 import type { Choice } from '@/components/choice-tile';
 import type { Channel, EarlyTermination, Equipment, Industry, Priority, TypicalSale } from '@/state/questions';
 
-/** Answer choices for the 7 business questions (spec v2). Shared by the question and consent screens. */
+/** Answer choices for the 7 business questions (spec v2), worded as in the approved mockups. */
 export const INDUSTRIES: Choice<Industry>[] = [
-  { value: 'restaurant', label: 'Restaurant & food', icon: 'fork.knife' },
-  { value: 'retail', label: 'Retail', icon: 'bag' },
-  { value: 'services', label: 'Services', icon: 'wrench.and.screwdriver' },
-  { value: 'health_beauty', label: 'Health & beauty', icon: 'heart' },
-  { value: 'online_subscription', label: 'Online & subscription', icon: 'repeat' },
-  { value: 'other', label: 'Other', icon: 'ellipsis.circle' },
+  { value: 'restaurant', label: 'Restaurant', icon: 'fork.knife' },
+  { value: 'retail', label: 'Retail shop', icon: 'bag' },
+  { value: 'services', label: 'Services', icon: 'wrench.adjustable' },
+  { value: 'online_subscription', label: 'Online store', icon: 'cart' },
+  { value: 'health_beauty', label: 'Health and beauty', icon: 'heart' },
+  { value: 'other', label: 'Something else', icon: 'ellipsis' },
 ];
 
 export const CHANNELS: Choice<Channel>[] = [
   { value: 'in_person', label: 'In person', icon: 'storefront' },
   { value: 'online', label: 'Online', icon: 'globe' },
-  { value: 'phone', label: 'Phone', icon: 'phone' },
-  { value: 'invoice', label: 'Invoice', icon: 'doc.text' },
+  { value: 'phone', label: 'By phone', icon: 'phone' },
+  { value: 'invoice', label: 'By invoice', icon: 'doc.text' },
 ];
 
 export const SALES: Choice<TypicalSale>[] = [
-  { value: 'under_25', label: 'Under $25' },
-  { value: '25_100', label: '$25–$100' },
-  { value: '100_500', label: '$100–$500' },
-  { value: 'over_500', label: 'Over $500' },
+  { value: 'under_25', label: 'Under $25', detail: 'Coffee, quick bites' },
+  { value: '25_100', label: '$25 to $100', detail: 'Most restaurants and shops' },
+  { value: '100_500', label: '$100 to $500', detail: 'Salons, repairs, retail' },
+  { value: 'over_500', label: 'Over $500', detail: 'Contractors, equipment' },
 ];
 
 export const EQUIPMENT: Choice<Equipment>[] = [
   { value: 'pos', label: 'POS system', icon: 'desktopcomputer' },
-  { value: 'terminal', label: 'Card terminal', icon: 'creditcard' },
-  { value: 'online_checkout', label: 'Online checkout', icon: 'cart' },
-  { value: 'phone_reader', label: 'Phone reader', icon: 'iphone' },
+  { value: 'terminal', label: 'Card terminal', icon: 'candybarphone' },
+  { value: 'online_checkout', label: 'Online checkout', icon: 'globe' },
+  { value: 'phone_reader', label: 'Phone card reader', icon: 'iphone' },
 ];
 
 export const PRIORITIES: Choice<Priority>[] = [
-  { value: 'lowest_cost', label: 'Lowest cost', detail: 'Pay the least each month', icon: 'arrow.down.circle' },
-  { value: 'next_day_funding', label: 'Next-day funding', detail: 'Money in your bank the next business day', icon: 'banknote' },
-  { value: 'better_pos', label: 'Better POS', detail: 'A newer system for taking payments', icon: 'desktopcomputer' },
-  { value: 'pass_fees', label: 'Pass fees to customers', detail: 'A surcharge or cash discount, where your state allows it', icon: 'arrow.uturn.right.circle' },
+  { value: 'lowest_cost', label: 'Lowest cost', detail: 'Keep the most money each month' },
+  { value: 'next_day_funding', label: 'Next-day funding', detail: 'Get paid faster' },
+  { value: 'better_pos', label: 'A better POS', detail: 'Upgrade how you ring up sales' },
+  { value: 'pass_fees', label: 'Pass fees to customers', detail: 'Surcharge or cash discount. State rules apply.' },
 ];
 
 export const EARLY_TERMINATION: Choice<EarlyTermination>[] = [
-  { value: 'yes', label: 'Yes', detail: 'You pay a fee to leave before the contract ends', icon: 'doc.badge.clock' },
-  { value: 'no', label: 'No', detail: 'You can leave any time without a fee', icon: 'checkmark.seal' },
-  { value: 'not_sure', label: 'Not sure', detail: "We'll show your results both ways", icon: 'questionmark.circle' },
+  { value: 'yes', label: 'Yes', detail: "We'll subtract it from your savings" },
+  { value: 'no', label: 'No' },
+  { value: 'not_sure', label: 'Not sure', detail: "We'll show savings both ways" },
 ];
-

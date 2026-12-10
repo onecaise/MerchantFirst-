@@ -1,63 +1,100 @@
-import { buildBreakdown, SAMPLE_EXPLANATIONS, type LineItem } from '@savings/engine';
-import { StyleSheet, View } from 'react-native';
-import { Card } from '@/components/card';
-import { bucketColorKey, bucketLabel } from '@/components/fee-ring';
+import { buildBreakdown, type Bucket, type LineItem } from '@savings/engine';
+import { router, Stack } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
-import { sampleStatement } from '@/data/sample';
+import { sampleStatement, sampleStatementInfo } from '@/data/sample';
 import { money } from '@/format';
-import { space, useColors } from '@/theme';
+import { radius, space, useColors } from '@/theme';
 
-const ORDER = ['junk', 'processor_markup', 'card_brand', 'interchange'] as const;
-const NOTE = {
-  junk: 'Often removable. Ask your processor to drop these.',
-  processor_markup: "Your processor's own charges. This is the part you can negotiate.",
-  card_brand: 'Charged by Visa, Mastercard and others. The same at every processor.',
-  interchange: 'Paid to the card-issuing bank. The same at every processor.',
-} as const;
+/** Section order and headers from LineItems.png. */
+const SECTIONS: Array<{ bucket: Exclude<Bucket, 'unknown'>; header: string }> = [
+  { bucket: 'interchange', header: 'Interchange · set by card networks' },
+  { bucket: 'card_brand', header: 'Card brand fees' },
+  { bucket: 'processor_markup', header: 'Processor markup · negotiable' },
+  { bucket: 'junk', header: 'Junk fees · ask to remove' },
+];
 
-/** Detail screen: every fee, grouped by bucket, each explained in one sentence. Junk first. */
+/**
+ * All line items (LineItems.png): inset grouped sections by fee type, native header search.
+ * Names print exactly as the processor wrote them. Junk fees open their explanation sheet.
+ */
 export default function Fees() {
   const c = useColors();
+  const [query, setQuery] = useState('');
   const b = buildBreakdown(sampleStatement);
+  const items = sampleStatement.lineItems;
+  const q = query.trim().toLowerCase();
+  const shown = q ? items.filter((i) => i.rawName.toLowerCase().includes(q)) : items;
+  const { month, pages } = sampleStatementInfo;
+
   return (
     <Screen>
-      {ORDER.map((bucket) => {
-        const items = sampleStatement.lineItems.filter((i) => i.bucket === bucket);
-        if (!items.length) return null;
+      <Stack.Screen
+        options={{
+          headerSearchBarOptions: {
+            placeholder: `Search ${items.length} items`,
+            hideWhenScrolling: false,
+            onChangeText: (e) => setQuery(e.nativeEvent.text),
+            onCancelButtonPress: () => setQuery(''),
+          },
+        }}
+      />
+
+      {SECTIONS.map(({ bucket, header }) => {
+        const rows = shown.filter((i) => i.bucket === bucket);
+        if (!rows.length) return null;
+        const junk = bucket === 'junk';
         return (
           <View key={bucket} style={{ gap: space.s2 }}>
-            <View style={styles.header}>
-              <View style={[styles.dot, { backgroundColor: c[bucketColorKey[bucket]] }]} />
-              <Text variant="headline" style={{ flex: 1 }}>{bucketLabel[bucket]}</Text>
-              <Text variant="headline" style={{ fontVariant: ['tabular-nums'] }}>{money(b.buckets[bucket])}</Text>
+            <View style={styles.sectionHeader}>
+              <Text variant="caption" tone="inkMuted" style={{ flex: 1 }}>{header}</Text>
+              <Text variant="caption" tone={junk ? 'warning' : 'inkMuted'} style={styles.num}>{money(b.buckets[bucket])}</Text>
             </View>
-            <Text variant="caption" tone="inkMuted">{NOTE[bucket]}</Text>
-            <Card tint={bucket === 'junk' ? 'warning' : undefined} style={{ gap: space.s4 }}>
-              {items.map((i) => <FeeRow key={i.rawName} item={i} />)}
-            </Card>
+            <View style={[styles.group, { backgroundColor: c.surfaceRaised }]}>
+              {rows.map((item, i) => (
+                <Row key={item.rawName} item={item} junk={junk} first={i === 0} />
+              ))}
+            </View>
           </View>
         );
       })}
+
+      {shown.length === 0 ? (
+        <Text tone="inkMuted" style={{ textAlign: 'center' }}>No line items match "{query.trim()}"</Text>
+      ) : null}
+
+      <Text variant="caption" tone="inkMuted" style={styles.sectionHeader}>
+        Names are shown as your processor prints them. Read from {pages} pages of your {month} statement.
+      </Text>
     </Screen>
   );
 }
 
-function FeeRow({ item }: { item: LineItem }) {
-  return (
-    <View style={{ gap: space.s1 }}>
-      <View style={styles.header}>
-        <Text variant="body" style={{ flex: 1 }}>{item.rawName}</Text>
-        <Text variant="body" style={{ fontVariant: ['tabular-nums'] }}>{money(item.amountCents)}</Text>
-      </View>
-      {item.feeType && SAMPLE_EXPLANATIONS[item.feeType] ? (
-        <Text variant="label" tone="inkMuted">{SAMPLE_EXPLANATIONS[item.feeType]}</Text>
-      ) : null}
+function Row({ item, junk, first }: { item: LineItem; junk: boolean; first: boolean }) {
+  const c = useColors();
+  const content = (
+    <View style={[styles.row, !first && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
+      <Text style={{ flex: 1 }}>{item.rawName}</Text>
+      <Text tone={junk ? 'warning' : 'ink'} style={styles.num}>{money(item.amountCents)}</Text>
     </View>
+  );
+  if (!junk) return <View accessible>{content}</View>;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityHint="Explains the fee and how to get it removed"
+      onPress={() => router.push({ pathname: '/junk-fee', params: { name: item.rawName } })}
+      style={({ pressed }) => (pressed ? { backgroundColor: c.surfaceSunken } : null)}>
+      {content}
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', gap: space.s2 },
-  dot: { width: 10, height: 10, borderRadius: 5 },
+  sectionHeader: { flexDirection: 'row', paddingHorizontal: space.s4 },
+  group: { borderRadius: radius.lg, overflow: 'hidden', paddingLeft: space.s4 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.s3, minHeight: space.rowHeight + space.s1, paddingVertical: space.s3, paddingRight: space.s4 },
+  num: { fontVariant: ['tabular-nums'] },
 });

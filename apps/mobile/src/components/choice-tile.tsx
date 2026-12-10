@@ -7,98 +7,117 @@ import { Text } from './text';
 export interface Choice<T extends string> {
   value: T;
   label: string;
-  /** Omit for answers that are figures (price ranges): the label is then shown larger. */
+  /** Grid tiles show it top-left. Row tiles don't use icons. */
   icon?: SymbolViewProps['name'];
+  /** Row tiles show it under the label. */
   detail?: string;
 }
 
+const HEIGHT = {
+  short: space.s12 * 2,
+  regular: space.s12 * 2 + space.s4,
+  tall: space.s12 * 3,
+} as const;
+
 /**
- * Large rounded answer tiles: 2 columns, or 1 when labels are long or Dynamic Type is large.
- * Selected = brand border + checkmark + selection haptic. `multiple` makes them checkboxes.
+ * Answer tiles from the approved mockups.
+ * - `layout="grid"` (Q1Type.png, Questions.png): 2 columns, icon top-left, label at the bottom,
+ *   checkmark top-right when selected. Falls back to 1 column at very large Dynamic Type.
+ * - `layout="rows"` (Q3Sale.png, Q6Priority.png): full-width rows, label + one-line detail, radio circle on the right.
+ * Selected = brand border + selection haptic. `multiple` makes them checkboxes.
  */
 export function ChoiceGrid<T extends string>({
   choices,
   selected,
   onToggle,
   multiple,
-  columns = 2,
+  layout = 'grid',
+  height = 'regular',
 }: {
   choices: Choice<T>[];
   selected: readonly T[];
   onToggle: (value: T) => void;
   multiple?: boolean;
-  columns?: 1 | 2;
+  layout?: 'grid' | 'rows';
+  height?: keyof typeof HEIGHT;
 }) {
   const { fontScale } = useWindowDimensions();
-  const oneColumn = columns === 1 || fontScale >= 1.35;
+  const oneColumn = layout === 'rows' || fontScale >= 1.35;
   return (
-    <View
-      accessibilityRole={multiple ? undefined : 'radiogroup'}
-      style={[styles.grid, oneColumn && styles.column]}>
-      {choices.map((ch) => (
-        <ChoiceTile
-          key={ch.value}
-          choice={ch}
-          selected={selected.includes(ch.value)}
-          multiple={multiple}
-          wide={oneColumn}
-          onPress={() => onToggle(ch.value)}
-        />
-      ))}
+    <View accessibilityRole={multiple ? undefined : 'radiogroup'} style={[styles.grid, oneColumn && styles.column]}>
+      {choices.map((ch) => {
+        const isSelected = selected.includes(ch.value);
+        const props = {
+          choice: ch,
+          selected: isSelected,
+          multiple,
+          onPress: () => onToggle(ch.value),
+        };
+        return layout === 'rows' ? (
+          <RowTile key={ch.value} {...props} />
+        ) : (
+          <GridTile key={ch.value} {...props} minHeight={HEIGHT[height]} fullWidth={oneColumn} />
+        );
+      })}
     </View>
   );
 }
 
-function ChoiceTile<T extends string>({
-  choice,
-  selected,
-  multiple,
-  wide,
-  onPress,
-}: {
+interface TileProps<T extends string> {
   choice: Choice<T>;
   selected: boolean;
   multiple?: boolean;
-  wide: boolean;
   onPress: () => void;
-}) {
+}
+
+function tileA11y<T extends string>({ choice, selected, multiple }: TileProps<T>) {
+  return {
+    accessibilityRole: multiple ? ('checkbox' as const) : ('radio' as const),
+    accessibilityState: multiple ? { checked: selected } : { selected },
+    accessibilityLabel: choice.detail ? `${choice.label}. ${choice.detail}` : choice.label,
+  };
+}
+
+function GridTile<T extends string>(p: TileProps<T> & { minHeight: number; fullWidth: boolean }) {
   const c = useColors();
-  const check = (
-    <SymbolView
-      name={selected ? 'checkmark.circle.fill' : 'circle'}
-      size={24}
-      tintColor={selected ? c.brand : c.line}
-    />
-  );
+  const a11y = tileA11y(p);
   return (
     <PressableScale
       haptic
-      onPress={onPress}
-      accessibilityRole={multiple ? 'checkbox' : 'radio'}
-      accessibilityState={multiple ? { checked: selected } : { selected }}
-      accessibilityLabel={choice.detail ? `${choice.label}. ${choice.detail}` : choice.label}
+      onPress={p.onPress}
+      {...a11y}
       style={[
-        wide ? styles.tileWide : styles.tile,
-        { backgroundColor: c.surfaceRaised, borderColor: selected ? c.brand : 'transparent' },
+        styles.tile,
+        p.fullWidth ? null : styles.half,
+        { minHeight: p.minHeight, backgroundColor: c.surfaceRaised, borderColor: p.selected ? c.brand : 'transparent' },
       ]}>
-      {wide ? (
-        <>
-          {choice.icon ? <SymbolView name={choice.icon} size={26} tintColor={selected ? c.brand : c.inkMuted} /> : null}
-          <View style={styles.wideText}>
-            <Text variant="headline">{choice.label}</Text>
-            {choice.detail ? <Text variant="label" tone="inkMuted">{choice.detail}</Text> : null}
-          </View>
-          {check}
-        </>
-      ) : (
-        <>
-          <View style={styles.tileTop}>
-            {choice.icon ? <SymbolView name={choice.icon} size={28} tintColor={selected ? c.brand : c.inkMuted} /> : <View />}
-            {check}
-          </View>
-          <Text variant={choice.icon ? 'headline' : 'figureMd'}>{choice.label}</Text>
-        </>
-      )}
+      <View style={styles.tileTop}>
+        {p.choice.icon ? <SymbolView name={p.choice.icon} size={26} tintColor={p.selected ? c.brand : c.inkMuted} /> : <View />}
+        {p.selected ? <SymbolView name="checkmark.circle.fill" size={22} tintColor={c.brand} /> : null}
+      </View>
+      <Text variant="headline">{p.choice.label}</Text>
+    </PressableScale>
+  );
+}
+
+function RowTile<T extends string>(p: TileProps<T>) {
+  const c = useColors();
+  const a11y = tileA11y(p);
+  return (
+    <PressableScale
+      haptic
+      onPress={p.onPress}
+      {...a11y}
+      style={[styles.row, { backgroundColor: c.surfaceRaised, borderColor: p.selected ? c.brand : 'transparent' }]}>
+      <View style={styles.rowText}>
+        <Text variant="headline">{p.choice.label}</Text>
+        {p.choice.detail ? <Text variant="label" tone="inkMuted">{p.choice.detail}</Text> : null}
+      </View>
+      <SymbolView
+        name={p.selected ? 'checkmark.circle.fill' : 'circle'}
+        size={24}
+        tintColor={p.selected ? c.brand : c.line}
+      />
     </PressableScale>
   );
 }
@@ -106,26 +125,19 @@ function ChoiceTile<T extends string>({
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s3 },
   column: { flexDirection: 'column', flexWrap: 'nowrap' },
-  // flexBasis just under half so two fit beside the gap; no fixed height so Dynamic Type can grow them.
-  tile: {
-    flexBasis: '45%',
-    flexGrow: 1,
-    minHeight: space.s12 * 2,
-    padding: space.s4,
-    gap: space.s3,
-    justifyContent: 'space-between',
-    borderRadius: radius.lg,
-    borderWidth: 2,
-  },
+  // No fixed height anywhere: minHeight only, so Dynamic Type can grow the tiles.
+  tile: { padding: space.s4, gap: space.s3, justifyContent: 'space-between', borderRadius: radius.lg, borderWidth: 2 },
+  half: { flexBasis: '45%', flexGrow: 1 },
   tileTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
-  tileWide: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.s4,
-    padding: space.s4,
+    paddingHorizontal: space.s4,
+    paddingVertical: space.s4,
     minHeight: space.s12 + space.s6,
     borderRadius: radius.lg,
     borderWidth: 2,
   },
-  wideText: { flex: 1, gap: 2 },
+  rowText: { flex: 1, gap: 2 },
 });

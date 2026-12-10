@@ -30,3 +30,6 @@ export const moneyRange = (r: Range, round = true) => {
   const f = round ? money0 : money;
   return r.low === r.high ? f(r.low) : `${f(r.low)}–${f(r.high)}`;
 };
+
+/** Drop ".00" on whole-dollar amounts: $900, but $54.95 (Breakdown.png fee cards). */
+export const moneyTrim = (cents: number) => (cents % 100 === 0 ? money0(cents) : money(cents));

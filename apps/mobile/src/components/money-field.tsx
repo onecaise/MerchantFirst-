@@ -24,6 +24,7 @@ export function MoneyField({
   size = 'hero',
   accessibilityLabel,
   autoFocus,
+  centered = false,
 }: {
   valueCents: number | undefined;
   onChangeCents: (cents: number | undefined) => void;
@@ -31,6 +32,8 @@ export function MoneyField({
   size?: 'hero' | 'md';
   accessibilityLabel: string;
   autoFocus?: boolean;
+  /** Q4Volume.png: one centered figure with the $ inside it. */
+  centered?: boolean;
 }) {
   const c = useColors();
   const [text, setText] = useState(() => {
@@ -41,15 +44,15 @@ export function MoneyField({
   const variant = size === 'hero' ? 'figureXl' : 'figureMd';
   return (
     <View style={styles.row}>
-      <Text variant={variant} tone={text ? 'ink' : 'inkMuted'}>$</Text>
+      {centered ? null : <Text variant={variant} tone={text ? 'ink' : 'inkMuted'}>$</Text>}
       <TextInput
-        value={text}
+        value={centered && text ? `$${text}` : text}
         onChangeText={(t) => {
           const next = tidy(t, allowCents);
           setText(next);
           onChangeCents(parseDollarsToCents(next));
         }}
-        placeholder="0"
+        placeholder={centered ? '$0' : '0'}
         placeholderTextColor={c.inkMuted}
         keyboardType={allowCents ? 'decimal-pad' : 'number-pad'}
         autoFocus={autoFocus}
@@ -58,6 +61,7 @@ export function MoneyField({
         style={[
           type[variant],
           styles.input,
+          centered ? styles.centered : null,
           { color: c.ink, fontVariant: ['tabular-nums'] },
           roundedFamily ? { fontFamily: roundedFamily } : null,
         ]}
@@ -67,6 +71,7 @@ export function MoneyField({
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.s1 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.s1, alignSelf: 'stretch' },
   input: { flex: 1, padding: 0, minHeight: space.rowHeight },
+  centered: { textAlign: 'center' },
 });
