@@ -9,9 +9,13 @@
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "tokens": "node scripts/gen-tokens.mjs",
-    "ios": "npm run ios -w @savings/mobile"
+    "ios": "npm run ios -w @savings/mobile",
+    "reader:eval": "tsx scripts/reader-eval/index.ts"
   },
   "allowScripts": {
     "esbuild@0.21.5": true
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
   }
 }
