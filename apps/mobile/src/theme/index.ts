@@ -2,6 +2,7 @@ import { Platform, useColorScheme } from 'react-native';
 import { colors, radius, space, type } from './tokens';
 
 export { colors, radius, space, type };
+export { maxTextScale, scaleType, useFontScale } from './text-scale';
 export type Colors = { [K in keyof typeof colors.light]: string };
 
 /** Current color set. Components take colors from here only: no raw hex. */

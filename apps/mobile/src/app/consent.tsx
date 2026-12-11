@@ -7,6 +7,7 @@ import type { Choice } from '@/components/choice-tile';
 import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { CHANNELS, EQUIPMENT, INDUSTRIES } from '@/data/question-choices';
+import { sampleBusiness } from '@/data/sample';
 import { money, money0 } from '@/format';
 import { useAnalysis } from '@/state/analysis';
 import { averageSaleCents } from '@/state/combined';
@@ -32,9 +33,10 @@ export default function Consent() {
   const { answers } = useQuestions();
   const s = useAnalysis().combined;
   const average = averageSaleCents(s);
-  const shared: Array<[string, string]> = [
+  // [label, value, caption under the label]
+  const shared: Array<[string, string, string?]> = [
     ['Industry', labelsFor(INDUSTRIES, answers.industry ? [answers.industry] : [])],
-    ['State', 'Your state only, not your address'],
+    ['State', sampleBusiness.state, 'Not your address'],
     ['Monthly card sales', answers.monthlyVolumeCents ? money0(answers.monthlyVolumeCents) : 'Not answered'],
     ['Transactions', `${s.transactionCount.toLocaleString('en-US')} a month`],
     ['Average sale', average != null ? money(average) :'Not on your statement'],
@@ -56,12 +58,16 @@ export default function Consent() {
       <View style={{ gap: space.s2 }}>
         <Text variant="caption" tone="inkMuted" style={styles.sectionHeader}>Shared with processors</Text>
         <Card style={{ gap: 0, paddingVertical: space.s1 }}>
-          {shared.map(([label, value], i) => (
+          {shared.map(([label, value, caption], i) => (
             <View
               key={label}
               accessible
+              accessibilityLabel={caption ? `${label}: ${value}. ${caption}` : `${label}: ${value}`}
               style={[styles.row, i > 0 && { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: c.line }]}>
-              <Text variant="body">{label}</Text>
+              <View style={styles.label}>
+                <Text variant="body">{label}</Text>
+                {caption ? <Text variant="caption" tone="inkMuted">{caption}</Text> : null}
+              </View>
               <Text variant="label" tone="inkMuted" style={styles.value}>{value}</Text>
             </View>
           ))}
@@ -93,5 +99,6 @@ export default function Consent() {
 const styles = StyleSheet.create({
   sectionHeader: { paddingHorizontal: space.s4 },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.s3, minHeight: space.rowHeight, paddingVertical: space.s3, flexWrap: 'wrap' },
+  label: { flexShrink: 1 },
   value: { flex: 1, textAlign: 'right', minWidth: '40%' },
 });

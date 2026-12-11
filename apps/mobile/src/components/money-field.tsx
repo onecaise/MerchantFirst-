@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { useState, type Ref } from 'react';
+import { StyleSheet, TextInput, View, type TextInputInstance } from 'react-native';
 import { dollarsInput, parseDollarsToCents } from '@/format';
-import { roundedFamily, space, type, useColors } from '@/theme';
+import { maxTextScale, roundedFamily, scaleType, space, type, useColors } from '@/theme';
 import { Text } from './text';
 
 /** Format what's typed: digits get thousands separators; with cents, at most two decimals. */
@@ -25,6 +25,7 @@ export function MoneyField({
   accessibilityLabel,
   autoFocus,
   centered = false,
+  inputRef,
 }: {
   valueCents: number | undefined;
   onChangeCents: (cents: number | undefined) => void;
@@ -34,6 +35,7 @@ export function MoneyField({
   autoFocus?: boolean;
   /** Q4Volume.png: one centered figure with the $ inside it. */
   centered?: boolean;
+  inputRef?: Ref<TextInputInstance>;
 }) {
   const c = useColors();
   const [text, setText] = useState(() => {
@@ -46,6 +48,7 @@ export function MoneyField({
     <View style={styles.row}>
       {centered ? null : <Text variant={variant} tone={text ? 'ink' : 'inkMuted'}>$</Text>}
       <TextInput
+        ref={inputRef}
         value={centered && text ? `$${text}` : text}
         onChangeText={(t) => {
           const next = tidy(t, allowCents);
@@ -58,8 +61,9 @@ export function MoneyField({
         autoFocus={autoFocus}
         selectionColor={c.brand}
         accessibilityLabel={accessibilityLabel}
+        maxFontSizeMultiplier={maxTextScale[variant]}
         style={[
-          type[variant],
+          scaleType(type[variant], variant),
           styles.input,
           centered ? styles.centered : null,
           { color: c.ink, fontVariant: ['tabular-nums'] },
@@ -72,6 +76,7 @@ export function MoneyField({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.s1, alignSelf: 'stretch' },
-  input: { flex: 1, padding: 0, minHeight: space.rowHeight },
+  // minWidth 0: a web <input> otherwise keeps its intrinsic width and overflows the card.
+  input: { flex: 1, minWidth: 0, padding: 0, minHeight: space.rowHeight },
   centered: { textAlign: 'center' },
 });

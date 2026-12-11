@@ -18,3 +18,17 @@ The first build of the question and consent screens followed a written brief (pr
 - **Rule:** buttons are full-width pills. Checkmark rows are for settings and detail screens only.
 - **Rule:** overview boards (`Questions 1 to 7.png`, `Details and states.png`) are reference only; `docs/mockups/rejected-v1/` is never followed.
 - **Why:** the owner approved those screens; rebuilding from prose loses what made them feel designed.
+
+## 2026-12-11: dark-mode review on an iPhone
+The owner found tiles sized to their labels, a footer covering content, text colliding with titles and decoration, a dark-green disabled button and a near-white interchange segment in dark mode.
+- **Rule:** grids are equal columns. Each tile is `flexGrow: 1, flexBasis: 0` inside an explicit row (`pairs()`); an odd last tile keeps the left column's width next to a spacer. Never `flexWrap` with percentage bases. Grids fall back to one column at large Dynamic Type (fontScale ≥ 1.35).
+- **Rule:** `PressableScale` puts its style on the pressable itself, so layout styles size the touch target. Never wrap a layout style in an inner view.
+- **Rule:** the fixed footer floats over a fade (transparent → screen background), and the scroll content is padded by the footer's measured height. Text fields that appear on a choice scroll into view and take focus.
+- **Rule:** never pull content up with negative margins under a large title, and never put decoration behind text: decoration takes its own layout space or goes.
+- **Rule:** a disabled button is grey on grey (`control-disabled`, `on-control-disabled`), never dimmed brand green.
+- **Rule:** a button label is one line. Put names on the card ("Connect", not "Connect with [Partner]").
+- **Rule:** question titles are at most 2 lines at default text size, even where a mockup ran to 3. A detail row shows its value; explanations go in a caption under the row title.
+- **Rule:** hero figures inside shapes (the ring, the savings card) are sized to fit their space, with `adjustsFontSizeToFit` as the iOS safety net. Text styles cap their growth as iOS does (Large Title 1.76×, body 3.1×): `maxTextScale`.
+- **Rule:** in dark mode, the part nobody can change (interchange) is a muted mid-grey, never the brightest segment; the brand hero is a dark green-tinted surface with the figure in brand green, not a full bright-green card.
+- **Rule:** Fee Check leads with one plain sentence of money (junk fees a year, or the monthly markup), and the junk fee card sits above the fee grid.
+- **Why:** on a real phone in dark mode these read as broken, not designed.

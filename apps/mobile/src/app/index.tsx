@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { StyleSheet, View } from 'react-native';
+import Svg, { Circle, Line, Rect } from 'react-native-svg';
 import { PrimaryButton } from '@/components/button';
 import { ChoiceGrid, type Choice } from '@/components/choice-tile';
+import { Screen } from '@/components/screen';
 import { Text } from '@/components/text';
 import { radius, space, useColors } from '@/theme';
 
@@ -15,56 +15,76 @@ const KINDS: Choice<Kind>[] = [
   { value: 'new', label: "I'm just opening", icon: 'house' },
 ];
 
-/** Welcome (Main.png): full-bleed brand-soft hero with the statement illustration, one question, one action. */
+/** Welcome (Main.png layout): the app icon concept on a soft brand circle, one question, one action. */
 export default function Welcome() {
-  const c = useColors();
-  const insets = useSafeAreaInsets();
   const [kind, setKind] = useState<Kind>('established');
   return (
-    <View style={{ flex: 1, backgroundColor: c.surfaceSunken }}>
-      <ScrollView contentContainerStyle={{ paddingBottom: space.s8 }} contentInsetAdjustmentBehavior="never">
-        <View style={[styles.band, { backgroundColor: c.brandSoft, paddingTop: insets.top + space.s12 }]}>
-          <StatementIllustration />
-        </View>
-        <View style={styles.body}>
-          <View style={{ gap: space.s2 }}>
-            <Text variant="title" accessibilityRole="header" style={styles.center}>Stop overpaying to take cards</Text>
-            <Text tone="inkMuted" style={styles.center}>See every fee in plain words.</Text>
-          </View>
-          <ChoiceGrid height="short" choices={KINDS} selected={[kind]} onToggle={setKind} />
-        </View>
-      </ScrollView>
-      <View style={{ paddingHorizontal: space.s4, paddingTop: space.s3, paddingBottom: Math.max(insets.bottom, space.s4) }}>
-        <PrimaryButton title="Continue" onPress={() => router.push({ pathname: '/upload', params: { kind } })} />
+    <Screen
+      header={<View style={{ height: space.s6 }} />}
+      footer={<PrimaryButton title="Continue" onPress={() => router.push({ pathname: '/upload', params: { kind } })} />}>
+      <View style={styles.hero}>
+        <IconMark />
       </View>
-    </View>
+      <View style={{ gap: space.s2 }}>
+        <Text variant="title" accessibilityRole="header" style={styles.center}>Stop overpaying to take cards</Text>
+        <Text tone="inkMuted" style={styles.center}>See every fee in plain words.</Text>
+      </View>
+      <ChoiceGrid height="short" choices={KINDS} selected={[kind]} onToggle={setKind} />
+    </Screen>
   );
 }
 
-/** A statement whose lines are the four fee colors, ending in a green "fixed" line. Decorative. */
-function StatementIllustration() {
+/** Bar positions in a 120-unit box: the third bar is the junk fee, under the magnifier. */
+const BARS = [
+  { x: 20, h: 34 },
+  { x: 42, h: 54 },
+  { x: 64, h: 40, junk: true },
+  { x: 86, h: 46 },
+] as const;
+const BASE = 92;
+const BAR_W = 14;
+const LENS = { cx: 71, cy: 58, r: 19 } as const;
+
+/** The app icon concept: a magnifier over fee bars, one of them orange. Decorative. */
+function IconMark() {
   const c = useColors();
-  const bar = (color: string, width: `${number}%`) => <View style={[styles.bar, { backgroundColor: color, width }]} />;
+  const size = space.s12 * 3 + space.s6;
+  const handle = LENS.r * Math.SQRT1_2;
   return (
-    <View style={[styles.sheet, { backgroundColor: c.surfaceRaised }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <View style={[styles.bar, styles.thin, { backgroundColor: c.line, width: '45%' }]} />
-      {bar(c.feeInterchange, '100%')}
-      {bar(c.feeMarkup, '75%')}
-      {bar(c.feeJunk, '45%')}
-      <View style={[styles.done, { backgroundColor: c.brand }]}>
-        <SymbolView name="checkmark" size={16} weight="bold" tintColor={c.onBrand} />
-        <View style={[styles.bar, styles.thin, { flex: 1, backgroundColor: c.onBrand, opacity: 0.7 }]} />
-      </View>
+    <View
+      style={[styles.circle, { width: size, height: size, backgroundColor: c.brandSoft }]}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants">
+      <Svg width={size * 0.72} height={size * 0.72} viewBox="0 0 120 120">
+        {BARS.map((b) => (
+          <Rect
+            key={b.x}
+            x={b.x}
+            y={BASE - b.h}
+            width={BAR_W}
+            height={b.h}
+            rx={4}
+            fill={'junk' in b ? c.feeJunk : c.feeBrand}
+            opacity={'junk' in b ? 1 : 0.55}
+          />
+        ))}
+        <Circle cx={LENS.cx} cy={LENS.cy} r={LENS.r} stroke={c.brand} strokeWidth={7} fill="none" />
+        <Line
+          x1={LENS.cx + handle + 2}
+          y1={LENS.cy + handle + 2}
+          x2={LENS.cx + handle + 20}
+          y2={LENS.cy + handle + 20}
+          stroke={c.brand}
+          strokeWidth={10}
+          strokeLinecap="round"
+        />
+      </Svg>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  band: { alignItems: 'center', paddingBottom: space.s12 },
-  sheet: { width: space.s12 * 4 - space.s4, borderRadius: radius.lg, padding: space.s6, gap: space.s3 },
-  bar: { height: space.s3, borderRadius: radius.full },
-  thin: { height: space.s2 },
-  done: { flexDirection: 'row', alignItems: 'center', gap: space.s2, borderRadius: radius.full, paddingHorizontal: space.s3, paddingVertical: space.s2, width: '75%' },
-  body: { paddingHorizontal: space.s6, paddingTop: space.s8, gap: space.s8 },
+  hero: { alignItems: 'center', paddingTop: space.s4 },
+  circle: { borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' },
   center: { textAlign: 'center' },
 });

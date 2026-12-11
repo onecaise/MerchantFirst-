@@ -94,6 +94,46 @@
     "usage": "Text and icons on a brand fill."
    },
    {
+    "name": "hero",
+    "value": {
+     "light": "#0B7A5F",
+     "dark": "#13342B"
+    },
+    "usage": "The top quote card on Quotes. Full brand green in light; a dark green-tinted surface in dark so it doesn't glare."
+   },
+   {
+    "name": "on-hero",
+    "value": {
+     "light": "#FFFFFF",
+     "dark": "#F2F4F3"
+    },
+    "usage": "Text and lines on the hero card."
+   },
+   {
+    "name": "hero-figure",
+    "value": {
+     "light": "#FFFFFF",
+     "dark": "#3CC79C"
+    },
+    "usage": "The savings figure on the hero card: white on green in light, brand green on the dark hero."
+   },
+   {
+    "name": "hero-action",
+    "value": {
+     "light": "#FFFFFF",
+     "dark": "#3CC79C"
+    },
+    "usage": "The Connect pill on the hero card."
+   },
+   {
+    "name": "on-hero-action",
+    "value": {
+     "light": "#0B7A5F",
+     "dark": "#06241B"
+    },
+    "usage": "Text on the Connect pill. 5.3:1 in light, 8.9:1 in dark."
+   },
+   {
     "name": "warning",
     "value": {
      "light": "#A65300",
@@ -126,20 +166,36 @@
     "usage": "Focus ring: 2px, offset 2px, on every interactive element."
    },
    {
+    "name": "control-disabled",
+    "value": {
+     "light": "#E3E3E8",
+     "dark": "#2C2C2E"
+    },
+    "usage": "Background of a disabled filled button. Grey, never a dimmed brand green."
+   },
+   {
+    "name": "on-control-disabled",
+    "value": {
+     "light": "#7C7C82",
+     "dark": "#8E8E93"
+    },
+    "usage": "Text on a disabled filled button."
+   },
+   {
     "name": "fee-interchange",
     "value": {
      "light": "#1F2933",
-     "dark": "#E3E7EA"
+     "dark": "#6B7680"
     },
-    "usage": "Breakdown bar: interchange (not negotiable). Darkest segment."
+    "usage": "Breakdown bar: interchange (not negotiable). Darkest segment in light; in dark a muted mid-grey, the least prominent segment, because nobody can change it."
    },
    {
     "name": "fee-brand",
     "value": {
      "light": "#7B8794",
-     "dark": "#8C97A2"
+     "dark": "#A3ADB6"
     },
-    "usage": "Breakdown bar: card brand fees (not negotiable). Mid-grey segment."
+    "usage": "Breakdown bar: card brand fees (not negotiable). Mid-grey segment; in dark, lighter than interchange so the two stay distinct."
    },
    {
     "name": "fee-markup",
@@ -270,7 +326,7 @@
    {
     "name": "radius-sm",
     "value": "8px",
-    "usage": "Settings-style row icon tiles (30px tile, 7\u20138px corners), inputs."
+    "usage": "Settings-style row icon tiles (30px tile, 7–8px corners), inputs."
    },
    {
     "name": "radius-md",

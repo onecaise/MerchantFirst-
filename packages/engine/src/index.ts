@@ -6,3 +6,4 @@ export * from './ranges';
 export * from './multi';
 export * from './quotes';
 export * from './sample';
+export * from './verdict';

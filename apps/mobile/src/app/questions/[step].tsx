@@ -1,5 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useRef } from 'react';
+import { Keyboard, StyleSheet, View, type ScrollViewInstance, type TextInputInstance } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
 import { PrimaryButton } from '@/components/button';
 import { Card } from '@/components/card';
 import { ChoiceGrid } from '@/components/choice-tile';
@@ -21,13 +23,14 @@ const single = <T,>(v: T | undefined): T[] => (v == null ? [] : [v]);
 
 interface Question {
   title: string;
+  /** At most 2 lines at default text size (34pt on a 393pt-wide screen). */
   /** One line under the title. Keep it to one line at default text size. */
   subtitle?: string;
   /** The answer key whose "Filled in from your statement" caption this screen shows. */
   key: keyof Answers;
   button?: string;
   answered: (a: Answers) => boolean;
-  Body: () => React.ReactNode;
+  Body: (p: { scrollToEnd: () => void }) => React.ReactNode;
 }
 
 /** Copy and layout follow docs/mockups/Q1Type.png … Q7Contract.png and Questions.png (Q2). */
@@ -69,7 +72,8 @@ const QUESTIONS: Question[] = [
     },
   },
   {
-    title: 'How much do you take in cards each month?',
+    title: 'How much do you take in cards?',
+    subtitle: 'In a typical month.',
     key: 'monthlyVolumeCents',
     button: 'Looks right',
     answered: (a) => (a.monthlyVolumeCents ?? 0) > 0,
@@ -90,7 +94,7 @@ const QUESTIONS: Question[] = [
               <FromStatement look="pill" text={`From ${source}`} />
             ) : null}
           </Card>
-          <Text tone="inkMuted" style={styles.center}>Tap the number to change it. A typical month is fine.</Text>
+          <Text tone="inkMuted" style={styles.center}>Tap the number to change it.</Text>
         </View>
       );
     },
@@ -117,23 +121,33 @@ const QUESTIONS: Question[] = [
     },
   },
   {
-    title: 'Does your contract charge a fee to leave early?',
+    title: 'Is there a fee to leave your contract?',
     key: 'earlyTermination',
     button: 'See my options',
     answered: (a) =>
       a.earlyTermination === 'no' || a.earlyTermination === 'not_sure' || (a.earlyTermination === 'yes' && (a.earlyTerminationFeeCents ?? 0) > 0),
-    Body: function Contract() {
+    Body: function Contract({ scrollToEnd }) {
       const { answers, set } = useQuestions();
+      const yes = answers.earlyTermination === 'yes';
+      const input = useRef<TextInputInstance>(null);
+      // "Yes" opens the fee field: focus it and scroll it into view, again once the keyboard is up.
+      useEffect(() => {
+        if (!yes) return;
+        input.current?.focus();
+        scrollToEnd();
+        const sub = Keyboard.addListener('keyboardDidShow', scrollToEnd);
+        return () => sub.remove();
+      }, [yes, scrollToEnd]);
       return (
         <View style={styles.bodyGap}>
           <ChoiceGrid layout="rows" choices={EARLY_TERMINATION} selected={single(answers.earlyTermination)} onToggle={(v) => set('earlyTermination', v)} />
-          {answers.earlyTermination === 'yes' ? (
+          {yes ? (
             <Card>
               <Text variant="label" tone="inkMuted">How much is the fee?</Text>
               <MoneyField
                 size="md"
                 allowCents
-                autoFocus
+                inputRef={input}
                 valueCents={answers.earlyTerminationFeeCents}
                 onChangeCents={(v) => set('earlyTerminationFeeCents', v)}
                 accessibilityLabel="Early termination fee in dollars"
@@ -155,8 +169,12 @@ export default function QuestionScreen() {
   const last = step === TOTAL_QUESTIONS;
   // Q3 and Q4 show their own statement captions; the rest use the standard one under the answers.
   const showCaption = prefilled.has(q.key) && q.key !== 'monthlyVolumeCents' && q.key !== 'typicalSale';
+  const scroll = useRef<ScrollViewInstance>(null);
+  const reduceMotion = useReducedMotion();
+  const scrollToEnd = useCallback(() => scroll.current?.scrollToEnd({ animated: !reduceMotion }), [reduceMotion]);
   return (
     <Screen
+      scrollRef={scroll}
       header={<StepHeader step={step} total={TOTAL_QUESTIONS} />}
       footer={
         <PrimaryButton
@@ -170,7 +188,7 @@ export default function QuestionScreen() {
         {q.subtitle ? <Text tone="inkMuted">{q.subtitle}</Text> : null}
       </View>
       <View style={styles.bodyGap}>
-        <q.Body />
+        <q.Body scrollToEnd={scrollToEnd} />
         {showCaption ? <FromStatement /> : null}
       </View>
     </Screen>

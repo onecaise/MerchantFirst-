@@ -10,6 +10,9 @@ import { useAnalysis } from '@/state/analysis';
 import { analysisSource } from '@/state/combined';
 import { radius, space, useColors } from '@/theme';
 
+/** The header search bar shows only above this many line items. */
+const SEARCH_MIN_ITEMS = 15;
+
 /** Section order and headers from LineItems.png. */
 const SECTIONS: Array<{ bucket: Exclude<Bucket, 'unknown'>; header: string }> = [
   { bucket: 'interchange', header: 'Interchange · set by card networks' },
@@ -19,7 +22,7 @@ const SECTIONS: Array<{ bucket: Exclude<Bucket, 'unknown'>; header: string }> = 
 ];
 
 /**
- * All line items (LineItems.png): inset grouped sections by fee type, native header search.
+ * All line items (LineItems.png): inset grouped sections by fee type; native header search above 15 items.
  * Names print exactly as the processor wrote them. Every fee opens its explanation sheet.
  */
 export default function Fees() {
@@ -28,7 +31,8 @@ export default function Fees() {
   const a = useAnalysis();
   const b = a.breakdown;
   const items = a.combined.lineItems;
-  const q = query.trim().toLowerCase();
+  const searchable = items.length > SEARCH_MIN_ITEMS;
+  const q = searchable ? query.trim().toLowerCase() : '';
   const shown = q ? items.filter((i) => i.rawName.toLowerCase().includes(q)) : items;
   const footnote =
     a.months.length > 1
@@ -39,12 +43,15 @@ export default function Fees() {
     <Screen>
       <Stack.Screen
         options={{
-          headerSearchBarOptions: {
-            placeholder: `Search ${items.length} items`,
-            hideWhenScrolling: false,
-            onChangeText: (e) => setQuery(e.nativeEvent.text),
-            onCancelButtonPress: () => setQuery(''),
-          },
+          // Search only pays off on a long statement; a short list is quicker to scan.
+          headerSearchBarOptions: searchable
+            ? {
+                placeholder: `Search ${items.length} items`,
+                hideWhenScrolling: false,
+                onChangeText: (e) => setQuery(e.nativeEvent.text),
+                onCancelButtonPress: () => setQuery(''),
+              }
+            : undefined,
         }}
       />
 
