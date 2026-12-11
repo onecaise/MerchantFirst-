@@ -1,15 +1,15 @@
-import { Button as SwiftButton, Divider as SwiftDivider, Host, Menu } from '@expo/ui/swift-ui';
-import { frame, labelStyle, tint } from '@expo/ui/swift-ui/modifiers';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeOut, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PrimaryButton, SecondaryButton } from '@/components/button';
 import { Card } from '@/components/card';
 import { Notice } from '@/components/notice';
 import { PressableScale } from '@/components/pressable-scale';
+import { ActionMenu } from '@/components/action-menu';
+import type { MenuAction } from '@/components/action-menu.types';
 import { Text } from '@/components/text';
 import { radius, space, useColors } from '@/theme';
 import { useUploadDraft } from '@/upload/draft';
@@ -95,44 +95,14 @@ function PageRow({ item, items, index, disabled }: { item: DraftItem; items: Dra
   );
 }
 
-type PageAction = { key: string; label: string; icon: 'arrow.up' | 'arrow.down' | 'camera' | 'trash'; run: () => void };
-
-/** iOS: a native menu. Elsewhere: the same actions as icon buttons. */
+/** iOS: a native menu. Elsewhere: the same actions as icon buttons (components/action-menu). */
 function PageActions({ item, title, first, last, disabled }: { item: DraftItem; title: string; first: boolean; last: boolean; disabled: boolean }) {
-  const c = useColors();
   const draft = useUploadDraft();
-  const actions: PageAction[] = [];
+  const actions: MenuAction[] = [];
   if (!first) actions.push({ key: 'up', label: 'Move up', icon: 'arrow.up', run: () => draft.move(item.id, -1) });
   if (!last) actions.push({ key: 'down', label: 'Move down', icon: 'arrow.down', run: () => draft.move(item.id, 1) });
   if (item.source === 'photo' && !disabled) actions.push({ key: 'retake', label: 'Retake', icon: 'camera', run: () => void draft.retakePage(item.id) });
-  const remove = () => draft.remove(item.id);
-
-  if (Platform.OS === 'ios') {
-    return (
-      <Host style={styles.menuHost}>
-        <Menu
-          label={`Actions for ${title}`}
-          systemImage="ellipsis.circle"
-          modifiers={[labelStyle('iconOnly'), tint(c.brand), frame({ width: space.rowHeight, height: space.rowHeight })]}>
-          {actions.map((a) => (
-            <SwiftButton key={a.key} label={a.label} systemImage={a.icon} onPress={a.run} />
-          ))}
-          {actions.length ? <SwiftDivider /> : null}
-          <SwiftButton label="Remove" systemImage="trash" role="destructive" onPress={remove} />
-        </Menu>
-      </Host>
-    );
-  }
-
-  return (
-    <View style={styles.iconActions}>
-      {[...actions, { key: 'remove', label: 'Remove', icon: 'trash', run: remove } satisfies PageAction].map((a) => (
-        <PressableScale key={a.key} accessibilityRole="button" accessibilityLabel={`${a.label}, ${title}`} onPress={a.run} style={styles.iconButton}>
-          <SymbolView name={a.icon} size={18} tintColor={a.key === 'remove' ? c.inkMuted : c.brand} />
-        </PressableScale>
-      ))}
-    </View>
-  );
+  return <ActionMenu label={`Actions for ${title}`} title={title} actions={actions} onRemove={() => draft.remove(item.id)} />;
 }
 
 const styles = StyleSheet.create({
@@ -146,8 +116,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space.s3, paddingVertical: space.s2 },
   thumb: { width: THUMB_WIDTH, height: THUMB_HEIGHT, borderRadius: radius.sm / 2, borderWidth: StyleSheet.hairlineWidth, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   rowText: { flex: 1, gap: space.s1 / 2 },
-  menuHost: { width: space.rowHeight, height: space.rowHeight },
-  iconActions: { flexDirection: 'row' },
-  iconButton: { width: space.rowHeight, height: space.rowHeight, alignItems: 'center', justifyContent: 'center' },
   footer: { paddingHorizontal: space.s4, paddingTop: space.s3, gap: space.s2 },
 });

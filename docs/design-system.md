@@ -31,7 +31,7 @@ This is a first system, made with no existing brand to build from. There is no l
 - Ground: `surface` for screens, `surface-sunken` behind groups of cards, `surface-raised` for cards. Divide with `line` and draw control borders with `line-strong`.
 - Text: `ink` for primary text and `ink-muted` for secondary. Both pass 4.5:1 on every surface in both themes.
 - `brand` (savings green) is for the primary action, money saved and selected states. `brand-soft` goes behind the top savings option.
-- **The fee breakdown bar** always uses the same four segments in the same order: `fee-interchange` → `fee-brand` → `fee-markup` → `fee-junk`. They step from darkest to lightest in the light theme so they stay distinguishable without relying on hue. Each segment always has a text label as well.
+- **The fee breakdown bar** always uses the same four segments in the same order: `fee-interchange` → `fee-brand` → `fee-markup` → `fee-junk`. They step from darkest to lightest in the light theme so they stay distinguishable without relying on hue. Each segment always has a text label as well. In dark, interchange is a muted mid-grey (the least prominent segment, since nobody can change it) and card brand fees a lighter grey. Disabled buttons use `control-disabled` and `on-control-disabled`; the top quote card uses the `hero` tokens (full brand green in light, a dark green-tinted surface with a brand-green figure in dark).
 
 ## Type
 

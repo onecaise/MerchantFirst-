@@ -3,7 +3,7 @@ import { radius, space, useColors } from '@/theme';
 import { PressableScale } from './pressable-scale';
 import { Text } from './text';
 
-/** One primary (brand) button per screen. Full-width pill. */
+/** One primary (brand) button per screen. Full-width pill. Disabled = grey fill and grey text, never a dimmed green. */
 export function PrimaryButton({ title, onPress, disabled }: { title: string; onPress: () => void; disabled?: boolean }) {
   const c = useColors();
   return (
@@ -12,8 +12,8 @@ export function PrimaryButton({ title, onPress, disabled }: { title: string; onP
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.button, { backgroundColor: c.brand }, disabled && styles.disabled]}>
-      <Text variant="headline" tone="onBrand">{title}</Text>
+      style={[styles.button, { backgroundColor: disabled ? c.controlDisabled : c.brand }]}>
+      <Text variant="headline" tone={disabled ? 'onControlDisabled' : 'onBrand'} style={styles.title}>{title}</Text>
     </PressableScale>
   );
 }
@@ -27,8 +27,8 @@ export function SecondaryButton({ title, onPress, disabled }: { title: string; o
       accessibilityState={{ disabled: !!disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={[styles.button, { backgroundColor: c.brandSoft }, disabled && styles.disabled]}>
-      <Text variant="headline" tone="brand">{title}</Text>
+      style={[styles.button, { backgroundColor: disabled ? c.controlDisabled : c.brandSoft }]}>
+      <Text variant="headline" tone={disabled ? 'onControlDisabled' : 'brand'} style={styles.title}>{title}</Text>
     </PressableScale>
   );
 }
@@ -42,6 +42,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.s6,
     paddingVertical: space.s3,
   },
-  /** iOS dims disabled filled buttons rather than graying them. */
-  disabled: { opacity: 0.35 },
+  title: { textAlign: 'center' },
 });

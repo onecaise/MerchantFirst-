@@ -1,6 +1,6 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
-import { radius, space, useColors } from '@/theme';
+import { StyleSheet, View } from 'react-native';
+import { radius, space, useColors, useFontScale } from '@/theme';
 import { PressableScale } from './pressable-scale';
 import { Text } from './text';
 
@@ -21,7 +21,7 @@ const HEIGHT = {
 
 /**
  * Answer tiles from the approved mockups.
- * - `layout="grid"` (Q1Type.png, Questions.png): 2 columns, icon top-left, label at the bottom,
+ * - `layout="grid"` (Q1Type.png, Questions.png): 2 equal columns, icon top-left, label at the bottom,
  *   checkmark top-right when selected. Falls back to 1 column at very large Dynamic Type.
  * - `layout="rows"` (Q3Sale.png, Q6Priority.png): full-width rows, label + one-line detail, radio circle on the right.
  * Selected = brand border + selection haptic. `multiple` makes them checkboxes.
@@ -41,26 +41,33 @@ export function ChoiceGrid<T extends string>({
   layout?: 'grid' | 'rows';
   height?: keyof typeof HEIGHT;
 }) {
-  const { fontScale } = useWindowDimensions();
+  const fontScale = useFontScale();
   const oneColumn = layout === 'rows' || fontScale >= 1.35;
+  const tile = (ch: Choice<T>) => {
+    const props = { choice: ch, selected: selected.includes(ch.value), multiple, onPress: () => onToggle(ch.value) };
+    return layout === 'rows' ? <RowTile key={ch.value} {...props} /> : <GridTile key={ch.value} {...props} minHeight={HEIGHT[height]} />;
+  };
   return (
-    <View accessibilityRole={multiple ? undefined : 'radiogroup'} style={[styles.grid, oneColumn && styles.column]}>
-      {choices.map((ch) => {
-        const isSelected = selected.includes(ch.value);
-        const props = {
-          choice: ch,
-          selected: isSelected,
-          multiple,
-          onPress: () => onToggle(ch.value),
-        };
-        return layout === 'rows' ? (
-          <RowTile key={ch.value} {...props} />
-        ) : (
-          <GridTile key={ch.value} {...props} minHeight={HEIGHT[height]} fullWidth={oneColumn} />
-        );
-      })}
+    <View accessibilityRole={multiple ? undefined : 'radiogroup'} style={styles.column}>
+      {oneColumn
+        ? choices.map(tile)
+        : pairs(choices).map(([a, b]) => (
+            // Two equal columns: each tile is flex: 1 in its row, never sized to its label.
+            // An odd last tile keeps the left column's width next to an empty spacer.
+            <View key={a.value} style={styles.row2}>
+              {tile(a)}
+              {b ? tile(b) : <View style={styles.cell} />}
+            </View>
+          ))}
     </View>
   );
+}
+
+/** [a, b], [c, d], [e, undefined] */
+export function pairs<T>(list: readonly T[]): Array<[T, T | undefined]> {
+  const out: Array<[T, T | undefined]> = [];
+  for (let i = 0; i < list.length; i += 2) out.push([list[i]!, list[i + 1]]);
+  return out;
 }
 
 interface TileProps<T extends string> {
@@ -78,7 +85,7 @@ function tileA11y<T extends string>({ choice, selected, multiple }: TileProps<T>
   };
 }
 
-function GridTile<T extends string>(p: TileProps<T> & { minHeight: number; fullWidth: boolean }) {
+function GridTile<T extends string>(p: TileProps<T> & { minHeight: number }) {
   const c = useColors();
   const a11y = tileA11y(p);
   return (
@@ -88,7 +95,7 @@ function GridTile<T extends string>(p: TileProps<T> & { minHeight: number; fullW
       {...a11y}
       style={[
         styles.tile,
-        p.fullWidth ? null : styles.half,
+        styles.cell,
         { minHeight: p.minHeight, backgroundColor: c.surfaceRaised, borderColor: p.selected ? c.brand : 'transparent' },
       ]}>
       <View style={styles.tileTop}>
@@ -123,11 +130,12 @@ function RowTile<T extends string>(p: TileProps<T>) {
 }
 
 const styles = StyleSheet.create({
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s3 },
-  column: { flexDirection: 'column', flexWrap: 'nowrap' },
+  column: { gap: space.s3 },
+  row2: { flexDirection: 'row', gap: space.s3 },
+  /** flexBasis 0 + grow 1: equal columns whatever the label length. */
+  cell: { flexGrow: 1, flexShrink: 1, flexBasis: 0 },
   // No fixed height anywhere: minHeight only, so Dynamic Type can grow the tiles.
   tile: { padding: space.s4, gap: space.s3, justifyContent: 'space-between', borderRadius: radius.lg, borderWidth: 2 },
-  half: { flexBasis: '45%', flexGrow: 1 },
   tileTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   row: {
     flexDirection: 'row',

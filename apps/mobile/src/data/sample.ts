@@ -41,6 +41,12 @@ export function sampleStatementFor(_documentId: string): StatementData {
 export const sampleStatementInfo = { month: 'October', pages: 4 } as const;
 
 /**
+ * The business's state, the only location shared in a quote request (rule 5a: never the address). Preview only.
+ * TODO(supabase): from the merchant's business profile.
+ */
+export const sampleBusiness = { state: 'Florida' } as const;
+
+/**
  * How to get a junk fee removed, by fee type (JunkFee.png). Steps are shown in the sheet; `script`
  * is what "Copy what to say" puts on the clipboard. Will move to fee_dictionary with the backend.
  */

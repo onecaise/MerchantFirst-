@@ -5,8 +5,11 @@ import type { QuoteComparison, QuoteResult } from '@savings/engine';
 import { router, Stack } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { FadeIn, useReducedMotion } from 'react-native-reanimated';
+import { useCountUp } from '@/components/count-up';
 import { PressableScale } from '@/components/pressable-scale';
+import { Segmented } from '@/components/segmented';
 import { Screen } from '@/components/screen';
 import { ShareButton } from '@/components/share-button';
 import { Text } from '@/components/text';
@@ -15,7 +18,10 @@ import { money0, moneyRange } from '@/format';
 import { useAnalysis } from '@/state/analysis';
 import { analysisSource, quotesFor } from '@/state/combined';
 import { earlyTerminationInput, useQuestions } from '@/state/questions';
-import { radius, space, useColors } from '@/theme';
+import { maxTextScale, radius, space, type, useColors, useFontScale } from '@/theme';
+
+/** Rounded bold digits run about 0.62 em wide. */
+const FIGURE_EM = 0.62;
 
 type FeeView = 'without' | 'with';
 
@@ -119,43 +125,69 @@ export default function Quotes() {
 
 const fundingText = (speed?: string) => (speed ? fundingLabel[speed] ?? speed : 'Processing quote');
 
-/** The top-ranked quote as the full brand card (Savings.png). The one brand moment on the screen. */
+/**
+ * The top-ranked quote as the hero card (Savings.png). The one brand moment on the screen: full brand green in
+ * light; in dark a green-tinted surface with the figure in brand green, so it doesn't glare.
+ */
 function BestCard({ q, contractMonths, onConnect }: { q: QuoteComparison; contractMonths: number; onConnect: () => void }) {
   const c = useColors();
+  const reduceMotion = useReducedMotion();
+  const { value, first } = useCountUp(q.net12MonthSavingsCents, `savings:${q.quoteId}:${q.net12MonthSavingsCents.low}:${q.net12MonthSavingsCents.high}`);
+  const finalFigure = moneyRange(q.net12MonthSavingsCents);
+  // The figure takes the largest size (up to Dynamic Type's) whose final value fits the card on one line;
+  // adjustsFontSizeToFit is the safety net on iOS (the web build has no equivalent).
+  const fontScale = useFontScale();
+  const { width } = useWindowDimensions();
+  const figureRoom = width - space.s6 * 4;
+  const figureSize = Math.min(type.figureXl.fontSize * Math.min(fontScale, maxTextScale.figureXl), figureRoom / (FIGURE_EM * finalFigure.length));
   return (
-    <View style={[styles.hero, { backgroundColor: c.brand }]}>
-      <Decoration />
-      <View style={{ gap: 2 }}>
-        <Text variant="headline" tone="onBrand">{q.partnerName}</Text>
-        {q.isAffiliated ? <Text variant="caption" tone="onBrand">Our company · same ranking math</Text> : null}
+    <View style={[styles.hero, { backgroundColor: c.hero }]}>
+      {/* The stripes have their own space at the right edge of the name row: never behind text. */}
+      <View style={styles.heroTop}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text variant="headline" tone="onHero">{q.partnerName}</Text>
+          {q.isAffiliated ? <Text variant="caption" tone="onHero">Our company · same ranking math</Text> : null}
+        </View>
+        <Decoration />
       </View>
-      <View>
-        <Text variant="figureXl" tone="onBrand" adjustsFontSizeToFit numberOfLines={1}>
-          {moneyRange(q.net12MonthSavingsCents)}
+      <Animated.View entering={first && reduceMotion ? FadeIn.duration(250) : undefined}>
+        <Text
+          variant="figureXl"
+          tone="heroFigure"
+          adjustsFontSizeToFit
+          numberOfLines={1}
+          allowFontScaling={false}
+          style={{ fontSize: figureSize, lineHeight: Math.round(figureSize * 1.12) }}
+          accessibilityLabel={finalFigure}>
+          {moneyRange(value)}
         </Text>
-        <Text tone="onBrand">saved in the first year{q.mayNotSave ? ', or possibly less' : ''}</Text>
-      </View>
-      <View style={[styles.divider, { backgroundColor: c.onBrand }]} />
+        <Text tone="onHero">saved in the first year{q.mayNotSave ? ', or possibly less' : ''}</Text>
+      </Animated.View>
+      <View style={[styles.divider, { backgroundColor: c.onHero }]} />
       <View style={styles.facts}>
         <Fact label="New cost" value={`${moneyRange(q.projectedMonthlyCostCents)}/mo`} />
         <Fact label="To switch" value={money0(q.switchingCostCents)} />
         <Fact label="Contract" value={contractMonths ? `${contractMonths} months` : 'None'} />
       </View>
-      <PressableScale accessibilityRole="button" onPress={onConnect} style={[styles.connect, { backgroundColor: c.onBrand }]}>
-        <Text variant="headline" tone="brand">Connect with {q.partnerName}</Text>
+      <PressableScale
+        accessibilityRole="button"
+        accessibilityLabel={`Connect with ${q.partnerName}`}
+        onPress={onConnect}
+        style={[styles.connect, { backgroundColor: c.heroAction }]}>
+        <Text variant="headline" tone="onHeroAction" numberOfLines={1}>Connect</Text>
       </PressableScale>
     </View>
   );
 }
 
-/** Soft stacked bars in the hero's top-right corner, as in Savings.png. Decorative. */
+/** Soft stacked bars at the hero's right edge, as in Savings.png. Decorative; takes its own layout space. */
 function Decoration() {
   const c = useColors();
-  const widths = [space.s12 * 6, space.s12 * 4, space.s12 * 3, space.s12 * 2];
+  const widths = [space.s12 + space.s8, space.s12 + space.s2, space.s8];
   return (
     <View style={styles.decoration} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {widths.map((w) => (
-        <View key={w} style={[styles.decoBar, { width: w, backgroundColor: c.onBrand }]} />
+        <View key={w} style={[styles.decoBar, { width: w, backgroundColor: c.onHero }]} />
       ))}
     </View>
   );
@@ -164,8 +196,8 @@ function Decoration() {
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <View style={{ gap: 2, flexShrink: 1 }}>
-      <Text variant="label" tone="onBrand">{label}</Text>
-      <Text variant="headline" tone="onBrand">{value}</Text>
+      <Text variant="label" tone="onHero">{label}</Text>
+      <Text variant="headline" tone="onHero">{value}</Text>
     </View>
   );
 }
@@ -190,35 +222,30 @@ function OptionRow({ title, detail, amount, onPress }: { title: string; detail: 
   );
 }
 
-/** Native segmented control on iOS (design system: segmented control for 2–4 short options). */
+/** "No fee to leave" or the assumed fee, for a merchant who wasn't sure (native segmented control on iOS). */
 function FeeToggle({ value, onChange, withLabel }: { value: FeeView; onChange: (v: FeeView) => void; withLabel: string }) {
-  if (Platform.OS === 'ios') {
-    return (
-      <Host matchContents={{ vertical: true }} style={{ alignSelf: 'stretch' }}>
-        <Picker<FeeView> selection={value} onSelectionChange={onChange} modifiers={[pickerStyle('segmented')]}>
-          <SwiftText modifiers={[tag('without')]}>No fee to leave</SwiftText>
-          <SwiftText modifiers={[tag('with')]}>{withLabel}</SwiftText>
-        </Picker>
-      </Host>
-    );
-  }
   return (
-    <UniversalHost matchContents={{ vertical: true }} style={{ alignSelf: 'stretch' }}>
-      <UniversalPicker<FeeView> selectedValue={value} onValueChange={onChange} accessibilityLabel="Fee to leave your current processor">
-        <UniversalPicker.Item label="No fee to leave" value="without" />
-        <UniversalPicker.Item label={withLabel} value="with" />
-      </UniversalPicker>
-    </UniversalHost>
+    <Segmented<FeeView>
+      value={value}
+      onChange={onChange}
+      accessibilityLabel="Fee to leave your current processor"
+      options={[
+        { value: 'without', label: 'No fee to leave' },
+        { value: 'with', label: withLabel },
+      ]}
+    />
   );
 }
 
 const styles = StyleSheet.create({
   hero: { borderRadius: radius.lg, padding: space.s6, gap: space.s4, overflow: 'hidden' },
+  heroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: space.s4 },
   divider: { height: StyleSheet.hairlineWidth, opacity: 0.4 },
   facts: { flexDirection: 'row', gap: space.s6, flexWrap: 'wrap' },
   connect: { minHeight: space.s12 + space.s1, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.s4 },
-  decoration: { position: 'absolute', top: space.s3, right: -space.s4, alignItems: 'flex-end', gap: space.s3 },
-  decoBar: { height: space.s4, borderRadius: radius.full, opacity: 0.15 },
+  // In the name row's layout (never behind text), bleeding past the card's right padding; the card clips it.
+  decoration: { alignItems: 'flex-end', gap: space.s1, marginRight: -space.s6 - space.s4 },
+  decoBar: { height: space.s3, borderRadius: radius.full, opacity: 0.15 },
   option: { flexDirection: 'row', alignItems: 'center', gap: space.s3, padding: space.s4, minHeight: space.s12 + space.s6, borderRadius: radius.lg },
   empty: { borderRadius: radius.lg, padding: space.s6, gap: space.s2 },
   centerText: { textAlign: 'center' },

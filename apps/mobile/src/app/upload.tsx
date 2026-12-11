@@ -118,7 +118,8 @@ export default function Upload() {
         </>
       }>
       <Stack.Screen options={{ title: isNew ? 'Add your quote' : 'Add your statement' }} />
-      <Text tone="inkMuted" style={{ marginTop: -space.s4 }}>{subtitle}</Text>
+      {/* In the content, never pulled up under the large title: a negative margin made them collide. */}
+      <Text tone="inkMuted">{subtitle}</Text>
 
       {months.length > 0 ? <MonthsAdded months={months} disabled={locked} onRemove={draft.removeMonth} /> : null}
 

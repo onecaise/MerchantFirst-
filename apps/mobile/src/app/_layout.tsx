@@ -1,13 +1,16 @@
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AnalysisProvider } from '@/state/analysis';
 import { QuestionsProvider } from '@/state/questions';
 import { UploadDraftProvider } from '@/upload/draft';
 import { useColors } from '@/theme';
 
-/** Back chevron only, no title (Review.png, CantRead.png; consent follows them). */
-const bareBack = { title: '', headerLargeTitle: false, headerTransparent: true } as const;
+/**
+ * Back chevron only, no title (Review.png, CantRead.png; consent follows them). Transparent only on iOS, where the
+ * scroll view insets its content below the header; elsewhere a transparent header would sit on top of the title.
+ */
+const bareBack = { title: '', headerLargeTitle: false, headerTransparent: Platform.OS === 'ios' } as const;
 
 export default function RootLayout() {
   const scheme = useColorScheme();
